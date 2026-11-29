@@ -276,69 +276,129 @@ func (h *AuthHandler) Register(c *gin.Context) {
 
 	db := config.DB
 
-	// 1. Strict One-Account-Per-Citizen Policy: Bawal ang duplicate resident record
-	cleanFirst := strings.ToLower(strings.TrimSpace(req.FirstName))
-	cleanLast := strings.ToLower(strings.TrimSpace(req.LastName))
-	var dupResident models.Resident
-	if err := db.Where("LOWER(TRIM(first_name)) = ? AND LOWER(TRIM(last_name)) = ?", cleanFirst, cleanLast).First(&dupResident).Error; err == nil {
-		c.JSON(http.StatusConflict, gin.H{
-			"error":              fmt.Sprintf("Bawal ang duplicate account. Mayroon nang umiiral na profile sa pangalang '%s %s' sa barangay records. Kung hindi mo ma-open ang iyong account, mangyaring makipag-ugnayan sa Barangay Staff upang maayos o ma-reset ang iyong account.", req.FirstName, req.LastName),
-			"duplicate_resident": true,
-		})
-		return
-	}
-
-	// 2. Check if username/email already taken
-	var count int64
-	db.Model(&models.User{}).Where("username = ? OR email = ?", req.Username, req.Email).Count(&count)
-	if count > 0 {
-		c.JSON(http.StatusConflict, gin.H{"error": "Ang username o email na ito ay ginagamit na sa system. Mangyaring makipag-ugnayan sa Barangay Staff kung kailangan mo ng tulong sa pag-recover ng iyong account."})
-		return
-	}
-
-	// Parse birthdate
+	// Parse birthdate first for validation & profile-claim verification
 	bdate, err := time.Parse("2006-01-02", req.Birthdate)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid birthdate format. Use YYYY-MM-DD"})
 		return
 	}
 
+	// 1. Check if username/email already taken (case-insensitive)
+	cleanUsername := strings.ToLower(strings.TrimSpace(req.Username))
+	cleanEmail := strings.ToLower(strings.TrimSpace(req.Email))
+	var count int64
+	db.Model(&models.User{}).Where("LOWER(TRIM(username)) = ? OR LOWER(TRIM(email)) = ?", cleanUsername, cleanEmail).Count(&count)
+	if count > 0 {
+		c.JSON(http.StatusConflict, gin.H{"error": "Ang username o email na ito ay ginagamit na sa system. Mangyaring makipag-ugnayan sa Barangay Staff kung kailangan mo ng tulong sa pag-recover ng iyong account."})
+		return
+	}
+
+	// 2. Strict One-Account-Per-Citizen Policy with Smart Claim/Link for Captain-added Residents
+	cleanFirst := strings.ToLower(strings.TrimSpace(req.FirstName))
+	cleanLast := strings.ToLower(strings.TrimSpace(req.LastName))
+	var dupResident models.Resident
+	claimedExisting := false
+	if err := db.Where("LOWER(TRIM(first_name)) = ? AND LOWER(TRIM(last_name)) = ?", cleanFirst, cleanLast).First(&dupResident).Error; err == nil {
+		// Check if this existing resident already has a linked online User login account
+		var linkedUserCount int64
+		db.Model(&models.User{}).Where("resident_id = ?", dupResident.ID).Count(&linkedUserCount)
+		if linkedUserCount > 0 {
+			c.JSON(http.StatusConflict, gin.H{
+				"error":              fmt.Sprintf("Bawal ang duplicate account. Mayroon nang aktibong account si '%s %s' sa barangay system. Mangyaring mag-login o gamitin ang Forgot Password.", req.FirstName, req.LastName),
+				"duplicate_resident": true,
+			})
+			return
+		}
+
+		// Resident was pre-encoded by Captain/Staff with NO login account yet:
+		// Verify birthdate match before linking so a stranger cannot claim another resident's profile
+		if !dupResident.Birthdate.IsZero() && dupResident.Birthdate.Format("2006-01-02") != bdate.Format("2006-01-02") {
+			c.JSON(http.StatusConflict, gin.H{
+				"error":              fmt.Sprintf("May umiiral na Barangay Resident Profile sa pangalang '%s %s', ngunit hindi tugma ang iyong Birthdate. Pakisuri ang petsa ng iyong kapanganakan o makipag-ugnayan sa Barangay Staff.", req.FirstName, req.LastName),
+				"duplicate_resident": true,
+			})
+			return
+		}
+
+		claimedExisting = true
+	}
+
 	tx := db.Begin()
 
-	// 1. Create Resident profile
-	resID := uuid.New()
+	// 3. Reuse existing Captain-added Resident profile OR create a new Resident profile
+	var resID uuid.UUID
 	voterStatus := req.VoterStatus
 	if voterStatus == "" {
 		voterStatus = "Not Registered"
 	}
 
-	resident := models.Resident{
-		Base:            models.Base{ID: resID},
-		FirstName:       req.FirstName,
-		MiddleName:      req.MiddleName,
-		LastName:        req.LastName,
-		Suffix:          req.Suffix,
-		Birthdate:       bdate,
-		Gender:          req.Gender,
-		Address:         req.Address,
-		ContactNumber:   req.ContactNumber,
-		Email:           req.Email,
-		CivilStatus:     "Single",
-		Citizenship:     "Filipino",
-		ResidencyStatus: "Permanent",
-		VoterStatus:     voterStatus,
-		IsPWD:           req.IsPWD,
-		IsSenior:        req.IsSenior,
-		QRID:            "QR-RES-" + strings.ReplaceAll(uuid.New().String()[:8], "-", ""),
+	if claimedExisting {
+		resID = dupResident.ID
+		updates := map[string]interface{}{}
+		if strings.TrimSpace(dupResident.Email) == "" && strings.TrimSpace(req.Email) != "" {
+			updates["email"] = strings.TrimSpace(req.Email)
+		}
+		if strings.TrimSpace(dupResident.ContactNumber) == "" && strings.TrimSpace(req.ContactNumber) != "" {
+			updates["contact_number"] = strings.TrimSpace(req.ContactNumber)
+		}
+		if strings.TrimSpace(dupResident.Address) == "" && strings.TrimSpace(req.Address) != "" {
+			updates["address"] = strings.TrimSpace(req.Address)
+		}
+		if strings.TrimSpace(dupResident.MiddleName) == "" && strings.TrimSpace(req.MiddleName) != "" {
+			updates["middle_name"] = strings.TrimSpace(req.MiddleName)
+		}
+		if strings.TrimSpace(dupResident.Suffix) == "" && strings.TrimSpace(req.Suffix) != "" {
+			updates["suffix"] = strings.TrimSpace(req.Suffix)
+		}
+		if dupResident.Birthdate.IsZero() {
+			updates["birthdate"] = bdate
+		}
+		if strings.TrimSpace(dupResident.QRID) == "" {
+			updates["qr_id"] = "QR-RES-" + strings.ReplaceAll(uuid.New().String()[:8], "-", "")
+		}
+		if req.IsPWD && !dupResident.IsPWD {
+			updates["is_pwd"] = true
+		}
+		if req.IsSenior && !dupResident.IsSenior {
+			updates["is_senior"] = true
+		}
+		if len(updates) > 0 {
+			if err := tx.Model(&dupResident).Updates(updates).Error; err != nil {
+				tx.Rollback()
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to link existing resident profile"})
+				return
+			}
+		}
+	} else {
+		resID = uuid.New()
+		resident := models.Resident{
+			Base:            models.Base{ID: resID},
+			FirstName:       strings.TrimSpace(req.FirstName),
+			MiddleName:      strings.TrimSpace(req.MiddleName),
+			LastName:        strings.TrimSpace(req.LastName),
+			Suffix:          strings.TrimSpace(req.Suffix),
+			Birthdate:       bdate,
+			Gender:          req.Gender,
+			Address:         strings.TrimSpace(req.Address),
+			ContactNumber:   strings.TrimSpace(req.ContactNumber),
+			Email:           strings.TrimSpace(req.Email),
+			CivilStatus:     "Single",
+			Citizenship:     "Filipino",
+			ResidencyStatus: "Permanent",
+			VoterStatus:     voterStatus,
+			IsPWD:           req.IsPWD,
+			IsSenior:        req.IsSenior,
+			QRID:            "QR-RES-" + strings.ReplaceAll(uuid.New().String()[:8], "-", ""),
+		}
+
+		if err := tx.Create(&resident).Error; err != nil {
+			tx.Rollback()
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create resident profile"})
+			return
+		}
 	}
 
-	if err := tx.Create(&resident).Error; err != nil {
-		tx.Rollback()
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create resident profile"})
-		return
-	}
-
-	// 2. Hash Password
+	// 4. Hash Password
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
 	if err != nil {
 		tx.Rollback()
@@ -346,12 +406,12 @@ func (h *AuthHandler) Register(c *gin.Context) {
 		return
 	}
 
-	// 3. Create User account (Pre-verify so new registrants can log in smoothly without being blocked by email gateway)
+	// 5. Create User account (Pre-verify so new registrants can log in smoothly without being blocked by email gateway)
 	isVerified := true
 
 	user := models.User{
-		Username:     req.Username,
-		Email:        req.Email,
+		Username:     strings.TrimSpace(req.Username),
+		Email:        strings.TrimSpace(req.Email),
 		PasswordHash: string(hashedPassword),
 		Role:         "Resident",
 		IsVerified:   isVerified,
@@ -373,10 +433,16 @@ func (h *AuthHandler) Register(c *gin.Context) {
 	tx.Commit()
 
 	// Log audit trail
+	auditAction := "REGISTER"
+	auditDetails := "Registered new resident account: " + user.Username + " (ResidentID: " + resID.String() + ")"
+	if claimedExisting {
+		auditAction = "REGISTER_CLAIM_LINK"
+		auditDetails = "Linked new resident login " + user.Username + " to existing Captain/Staff-encoded ResidentID: " + resID.String()
+	}
 	db.Create(&models.AuditLog{
 		UserID:    &user.ID,
-		Action:    "REGISTER",
-		Details:   "Registered new resident account: " + user.Username + " (ResidentID: " + resID.String() + ")",
+		Action:    auditAction,
+		Details:   auditDetails,
 		IPAddress: c.ClientIP(),
 	})
 
@@ -394,8 +460,14 @@ func (h *AuthHandler) Register(c *gin.Context) {
 		}
 	}
 
+	successMsg := "Registration successful. Please check your email for the 6-digit verification code."
+	if claimedExisting {
+		successMsg = "Account linked! Your new login is now connected to your existing Barangay Resident Profile. Please check your email for the 6-digit verification code."
+	}
+
 	c.JSON(http.StatusCreated, gin.H{
-		"message": "Registration successful. Please check your email for the 6-digit verification code.",
+		"message":                 successMsg,
+		"linked_existing_profile": claimedExisting,
 		"user": gin.H{
 			"username": user.Username,
 			"email":    user.Email,
