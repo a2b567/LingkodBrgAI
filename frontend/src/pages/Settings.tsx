@@ -789,6 +789,12 @@ export const Settings: React.FC = () => {
                 <span>Privacy:</span>
                 <strong className="text-blue-600 dark:text-blue-400 font-bold">RA 10173 DPA</strong>
               </p>
+              <p className="flex items-start justify-between gap-2 pt-1.5 mt-1.5 border-t border-slate-100 dark:border-slate-800">
+                <span className="shrink-0">Developer:</span>
+                <strong className="text-amber-600 dark:text-gov-gold-400 font-bold text-right">
+                  Lawrence Aranas &amp; Group Campushub
+                </strong>
+              </p>
             </div>
           </div>
         </div>
