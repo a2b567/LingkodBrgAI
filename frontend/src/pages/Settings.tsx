@@ -795,6 +795,12 @@ export const Settings: React.FC = () => {
                   Lawrence Aranas &amp; Group Campushub
                 </strong>
               </p>
+              <p className="flex items-start justify-between gap-2">
+                <span className="shrink-0">License:</span>
+                <strong className="text-slate-700 dark:text-slate-300 font-bold text-right">
+                  Proprietary © 2026 • Brgy. Santa Cruz LGU
+                </strong>
+              </p>
             </div>
           </div>
         </div>
