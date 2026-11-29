@@ -56,7 +56,7 @@ func (h *ResidentHandler) List(c *gin.Context) {
 		var total int64
 		query.Count(&total)
 
-		if err := query.Order("last_name asc, first_name asc").Limit(limit).Offset(offset).Find(&residents).Error; err != nil {
+		if err := query.Preload("Household").Preload("Household.Head").Preload("Household.Members").Order("last_name asc, first_name asc").Limit(limit).Offset(offset).Find(&residents).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch residents"})
 			return
 		}
@@ -110,7 +110,7 @@ func (h *ResidentHandler) Get(c *gin.Context) {
 
 	db := config.DB
 	var resident models.Resident
-	if err := db.First(&resident, "id = ?", id).Error; err != nil {
+	if err := db.Preload("Household").Preload("Household.Head").Preload("Household.Members").First(&resident, "id = ?", id).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Resident not found"})
 		return
 	}
@@ -252,7 +252,7 @@ func (h *ResidentHandler) Update(c *gin.Context) {
 
 	db := config.DB
 	var resident models.Resident
-	if err := db.First(&resident, "id = ?", id).Error; err != nil {
+	if err := db.Preload("Household").Preload("Household.Head").Preload("Household.Members").First(&resident, "id = ?", id).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Resident not found"})
 		return
 	}

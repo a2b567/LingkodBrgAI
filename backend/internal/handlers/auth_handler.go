@@ -492,11 +492,24 @@ func (h *AuthHandler) GetMe(c *gin.Context) {
 	}
 
 	var linkedHousehold *models.Household
-	if user.Resident != nil && user.Resident.HouseholdID != nil {
+	if user.Resident != nil {
 		var hh models.Household
-		if err := db.Preload("Head").Preload("Members").First(&hh, "id = ?", *user.Resident.HouseholdID).Error; err == nil {
-			linkedHousehold = &hh
-			user.Resident.Household = &hh
+		if user.Resident.HouseholdID != nil {
+			if err := db.Preload("Head").Preload("Members").First(&hh, "id = ?", *user.Resident.HouseholdID).Error; err == nil {
+				linkedHousehold = &hh
+				user.Resident.Household = &hh
+			}
+		} else {
+			// Fallback: check if this resident was assigned as HeadID of a household
+			if err := db.Preload("Head").Preload("Members").Where("head_id = ?", user.Resident.ID).First(&hh).Error; err == nil {
+				linkedHousehold = &hh
+				user.Resident.HouseholdID = &hh.ID
+				user.Resident.Household = &hh
+				_ = db.Model(&models.Resident{}).Where("id = ?", user.Resident.ID).Updates(map[string]interface{}{
+					"household_id":      hh.ID,
+					"is_household_head": true,
+				}).Error
+			}
 		}
 	}
 
@@ -788,11 +801,24 @@ func (h *AuthHandler) UpdateProfile(c *gin.Context) {
 
 	db.Preload("Resident").First(&user, "id = ?", userID)
 	var linkedHousehold *models.Household
-	if user.Resident != nil && user.Resident.HouseholdID != nil {
+	if user.Resident != nil {
 		var hh models.Household
-		if err := db.Preload("Head").Preload("Members").First(&hh, "id = ?", *user.Resident.HouseholdID).Error; err == nil {
-			linkedHousehold = &hh
-			user.Resident.Household = &hh
+		if user.Resident.HouseholdID != nil {
+			if err := db.Preload("Head").Preload("Members").First(&hh, "id = ?", *user.Resident.HouseholdID).Error; err == nil {
+				linkedHousehold = &hh
+				user.Resident.Household = &hh
+			}
+		} else {
+			// Fallback: check if this resident was assigned as HeadID of a household
+			if err := db.Preload("Head").Preload("Members").Where("head_id = ?", user.Resident.ID).First(&hh).Error; err == nil {
+				linkedHousehold = &hh
+				user.Resident.HouseholdID = &hh.ID
+				user.Resident.Household = &hh
+				_ = db.Model(&models.Resident{}).Where("id = ?", user.Resident.ID).Updates(map[string]interface{}{
+					"household_id":      hh.ID,
+					"is_household_head": true,
+				}).Error
+			}
 		}
 	}
 

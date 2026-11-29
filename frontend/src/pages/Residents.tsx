@@ -2,13 +2,15 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { 
   Users, Plus, Search, Edit2, Trash2, FileSpreadsheet, QrCode,
   XCircle, UserX, UserCheck, Loader2, Upload, CheckCircle2, Sparkles, Save,
-  Eye, EyeOff, ExternalLink, FileText, Download, AlertCircle, KeyRound, Copy, Check
+  Eye, EyeOff, ExternalLink, FileText, Download, AlertCircle, KeyRound, Copy, Check,
+  Home, GitBranch, Phone, MapPin, Mail, Briefcase, Calendar
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { api } from '../services/api';
 import type { Resident } from '../types';
 import { usePrivacyStore } from '../store/privacyStore';
 import { maskEmail, maskAddress } from '../utils/privacy';
+import { FamilyTreeView } from '../components/FamilyTreeView';
 
 export const Residents: React.FC = () => {
   const { isPrivacyMode, isItemRevealed, toggleRevealItem } = usePrivacyStore();
@@ -48,6 +50,25 @@ export const Residents: React.FC = () => {
 
   // QR Modal States
   const [qrModal, setQrModal] = useState<Resident | null>(null);
+
+  // Resident Profile, Household & Family Tree Modal State
+  const [profileModalResident, setProfileModalResident] = useState<Resident | null>(null);
+  const [isLoadingProfileModal, setIsLoadingProfileModal] = useState(false);
+
+  const handleOpenProfileModal = async (r: Resident) => {
+    setProfileModalResident(r);
+    setIsLoadingProfileModal(true);
+    try {
+      const fresh = await api.residents.get(r.id);
+      if (fresh && fresh.id) {
+        setProfileModalResident(fresh);
+      }
+    } catch {
+      // Keep the table record if fetch fails
+    } finally {
+      setIsLoadingProfileModal(false);
+    }
+  };
 
   // Resident Account Management / Recovery modal (para sa staff kung hindi ma-open ang account)
   const [accountModalResident, setAccountModalResident] = useState<Resident | null>(null);
@@ -730,7 +751,14 @@ export const Residents: React.FC = () => {
                           </div>
                           <div>
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <p className="font-bold">{r.last_name || 'Resident'}, {r.first_name || ''} {r.middle_name || ''}</p>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenProfileModal(r)}
+                                className="font-bold text-left hover:text-gov-blue-600 dark:hover:text-gov-blue-400 transition-colors cursor-pointer"
+                                title="Buksan ang Resident Profile, Household at Family Tree"
+                              >
+                                {r.last_name || 'Resident'}, {r.first_name || ''} {r.middle_name || ''}
+                              </button>
                               {isDuplicateName && (
                                 <span className="px-1.5 py-0.5 bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[8px] font-black uppercase rounded border border-amber-500/30 flex items-center gap-1" title="May higit sa isang profile ang pangalang ito. Bawal ang duplicate profile.">
                                   ⚠️ Duplicate
@@ -740,12 +768,26 @@ export const Residents: React.FC = () => {
                               {r.is_senior && <span title="Senior Citizen" className="text-[10px]">👴</span>}
                               {r.is_pwd && <span title="Person with Disability" className="text-[9px] bg-blue-600 text-white px-1 rounded font-bold">♿ PWD</span>}
                             </div>
-                            <span className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                              {displayEmail}
-                              {isPrivacyMode && !isRevealed && (
-                                <span className="text-[8px] bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 px-1 rounded font-mono">PROTECTED</span>
+                            <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                              <span className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                                {displayEmail}
+                                {isPrivacyMode && !isRevealed && (
+                                  <span className="text-[8px] bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 px-1 rounded font-mono">PROTECTED</span>
+                                )}
+                              </span>
+                              {r.household?.household_number && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenProfileModal(r)}
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-gov-blue-50 dark:bg-gov-blue-950/60 text-gov-blue-700 dark:text-gov-blue-300 border border-gov-blue-200/70 dark:border-gov-blue-800/70 text-[9px] font-bold hover:bg-gov-blue-100 dark:hover:bg-gov-blue-900/60 transition-colors cursor-pointer"
+                                  title={`Tingnan ang Household ${r.household.household_number} & Family Tree`}
+                                >
+                                  <Home size={9} />
+                                  {r.household.household_number}
+                                  {r.is_household_head ? ' • Head' : ''}
+                                </button>
                               )}
-                            </span>
+                            </div>
                           </div>
                         </div>
                       </td>
@@ -788,6 +830,13 @@ export const Residents: React.FC = () => {
                             {isRevealed ? <EyeOff size={14} className="text-blue-500" /> : <Eye size={14} />}
                           </button>
                         )}
+                        <button
+                          onClick={() => handleOpenProfileModal(r)}
+                          title="Tingnan ang Resident Profile, Household & Family Tree"
+                          className="p-1.5 hover:bg-gov-blue-50 dark:hover:bg-gov-blue-950/40 rounded-lg text-slate-500 hover:text-gov-blue-600 dark:text-slate-400 dark:hover:text-gov-blue-400 transition-colors inline-flex cursor-pointer"
+                        >
+                          <GitBranch size={14} />
+                        </button>
                         <button 
                           onClick={() => handleOpenAccountFix(r)}
                           title="Ayusin / I-reset ang Account ng Residente (Staff Tool)"
@@ -1561,6 +1610,135 @@ export const Residents: React.FC = () => {
               </button>
             </div>
 
+          </div>
+        </div>
+      )}
+
+      {/* Resident Profile, Household & Family Tree Modal */}
+      {profileModalResident && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="w-full max-w-4xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="h-1 bg-gradient-to-r from-gov-blue-600 via-gov-gold-400 to-indigo-600 shrink-0" />
+
+            {/* Header */}
+            <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-11 h-11 rounded-2xl bg-gov-blue-50 dark:bg-gov-blue-950/60 border border-gov-blue-200 dark:border-gov-blue-800 flex items-center justify-center text-gov-blue-600 dark:text-gov-blue-400 font-black text-sm shrink-0 overflow-hidden">
+                  {profileModalResident.profile_photo ? (
+                    <img src={`http://localhost:8080${profileModalResident.profile_photo}`} alt="" className="w-full h-full object-cover" />
+                  ) : (
+                    <span>{(profileModalResident.first_name?.[0] || 'R')}{(profileModalResident.last_name?.[0] || 'D')}</span>
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white truncate">
+                      {profileModalResident.first_name} {profileModalResident.middle_name ? `${profileModalResident.middle_name} ` : ''}{profileModalResident.last_name} {profileModalResident.suffix || ''}
+                    </h3>
+                    <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-bold font-mono">
+                      {profileModalResident.qr_id}
+                    </span>
+                    {profileModalResident.is_household_head && (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-[10px] font-bold border border-amber-200 dark:border-amber-800">
+                        Punong Pamilya
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    Resident Profile • Household & Visual Family Tree
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setProfileModalResident(null)}
+                className="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                title="Close"
+              >
+                <XCircle size={20} />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="p-5 overflow-y-auto space-y-5 flex-1">
+              {/* Personal Summary Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                    <Calendar size={10} /> Age / Gender / Status
+                  </span>
+                  <p className="text-xs font-bold text-slate-900 dark:text-white mt-1">
+                    {profileModalResident.age ? `${profileModalResident.age} yrs` : '—'} • {profileModalResident.gender || '—'} • {profileModalResident.civil_status || '—'}
+                  </p>
+                </div>
+                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                    <Phone size={10} /> Contact Number
+                  </span>
+                  <p className="text-xs font-bold text-slate-900 dark:text-white mt-1 truncate">
+                    {profileModalResident.contact_number || 'Walang nakatala'}
+                  </p>
+                </div>
+                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                    <Mail size={10} /> Email Address
+                  </span>
+                  <p className="text-xs font-bold text-slate-900 dark:text-white mt-1 truncate">
+                    {profileModalResident.email || 'Walang email'}
+                  </p>
+                </div>
+                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                    <Briefcase size={10} /> Occupation & Voter
+                  </span>
+                  <p className="text-xs font-bold text-slate-900 dark:text-white mt-1 truncate">
+                    {profileModalResident.occupation || 'Resident'} • {profileModalResident.voter_status || '—'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800 flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
+                <MapPin size={14} className="text-gov-blue-500 shrink-0" />
+                <span className="font-semibold">{profileModalResident.address || 'Barangay Santa Cruz, Bay, Laguna'}</span>
+              </div>
+
+              {/* Household & Family Tree */}
+              {isLoadingProfileModal && !profileModalResident.household ? (
+                <div className="p-8 text-center flex flex-col items-center gap-2 text-slate-500">
+                  <Loader2 size={24} className="animate-spin text-gov-blue-500" />
+                  <p className="text-xs font-medium">Loading Household & Family Tree...</p>
+                </div>
+              ) : (
+                <FamilyTreeView
+                  household={profileModalResident.household}
+                  currentResidentId={profileModalResident.id}
+                  onSelectMember={(member) => handleOpenProfileModal(member)}
+                />
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 flex items-center justify-between gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  const target = profileModalResident;
+                  setProfileModalResident(null);
+                  handleOpenEdit(target);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+              >
+                <Edit2 size={13} />
+                Edit Resident Info
+              </button>
+              <button
+                type="button"
+                onClick={() => setProfileModalResident(null)}
+                className="px-5 py-2 bg-gov-blue-600 hover:bg-gov-blue-700 text-white rounded-xl text-xs font-bold shadow-sm transition-colors cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}

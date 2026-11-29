@@ -12,6 +12,7 @@ import { useThemeStore } from '../store/themeStore';
 import { api } from '../services/api';
 import type { Household } from '../types';
 import { PageHeader, Card, CardHeader, CardTitle, CardDescription, CardContent, Button, Input, Badge, Modal } from '../components/ui';
+import { FamilyTreeView } from '../components/FamilyTreeView';
 import { playNotificationSound, isNotificationSoundEnabled, setNotificationSoundEnabled } from '../utils/notificationSound';
 
 type ActiveTab = 'profile' | 'notifications' | 'security' | 'portal' | 'kiosk' | 'fees' | 'danger';
@@ -424,18 +425,31 @@ export const Settings: React.FC = () => {
   useEffect(() => {
     const fetchFreshProfile = async () => {
       try {
-        const data = await api.auth.getMe();
-        if (data.household) {
-          setHouseholdNumber(data.household.household_number || '');
-          if (data.household.purok) setPurok(data.household.purok);
-          if (data.household.poverty_level) setPovertyLevel(data.household.poverty_level);
+        const data: any = await api.auth.getMe();
+        if (data && token) {
+          const freshUser = {
+            ...data,
+            resident: data.resident
+              ? {
+                  ...data.resident,
+                  household: data.household || data.resident.household,
+                }
+              : data.resident,
+          };
+          login(token, freshUser);
+        }
+        const hh = data?.household || data?.resident?.household;
+        if (hh) {
+          setHouseholdNumber(hh.household_number || '');
+          if (hh.purok) setPurok(hh.purok);
+          if (hh.poverty_level) setPovertyLevel(hh.poverty_level);
         }
       } catch {}
     };
     fetchFreshProfile();
 
-    // Fetch registered households list
-    api.households.list().then(data => {
+    // Fetch registered households directory (accessible to Residents and Staff)
+    api.households.directory().then(data => {
       if (Array.isArray(data)) {
         setAvailableHouseholds(data);
       }
@@ -488,7 +502,17 @@ export const Settings: React.FC = () => {
       });
 
       if (token && res.user) {
-        login(token, res.user);
+        const updatedUser = {
+          ...res.user,
+          household: res.household || res.user.household,
+          resident: res.user.resident
+            ? {
+                ...res.user.resident,
+                household: res.household || res.user.resident.household,
+              }
+            : res.user.resident,
+        };
+        login(token, updatedUser);
       }
       setProfileSuccessMsg(res.message || 'Matagumpay na na-update ang iyong Profile at Household information!');
       setTimeout(() => setProfileSuccessMsg(''), 5000);
@@ -1222,39 +1246,14 @@ export const Settings: React.FC = () => {
                               </label>
                             </div>
 
-                            {/* Display family members if linked */}
-                            {user?.resident?.household?.members && user.resident.household.members.length > 0 && (
-                              <div className="mt-4 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 space-y-3">
-                                <div className="flex items-center justify-between">
-                                  <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                                    <Users size={14} className="text-gov-blue-600" />
-                                    Mga Kasamang Miyembro sa Bahay ({user.resident.household.members.length})
-                                  </span>
-                                  <span className="text-[10px] text-slate-400">Household: {user.resident.household.household_number}</span>
-                                </div>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                  {user.resident.household.members.map(m => (
-                                    <div key={m.id} className="p-2.5 rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between">
-                                      <div className="min-w-0">
-                                        <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                                          {m.first_name} {m.middle_name ? `${m.middle_name[0]}. ` : ''}{m.last_name}
-                                        </p>
-                                        <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                                          {m.gender} • {m.civil_status || 'Single'}
-                                        </p>
-                                      </div>
-                                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                                        m.is_household_head 
-                                          ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-300/60'
-                                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                                      }`}>
-                                        {m.relationship_to_head || (m.is_household_head ? 'Punong Pamilya' : 'Miyembro')}
-                                      </span>
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
-                            )}
+                            {/* Display visual Household & Family Tree if linked */}
+                            <div className="mt-4">
+                              <FamilyTreeView
+                                household={user?.resident?.household || user?.household}
+                                currentResidentId={user?.resident?.id}
+                                compact
+                              />
+                            </div>
                           </>
                         )}
                       </div>
@@ -1269,6 +1268,39 @@ export const Settings: React.FC = () => {
                 </CardContent>
                 )}
               </Card>
+
+              {/* Dedicated Household & Family Tree Card (Always visible on Resident Profile) */}
+              {!isStaff && (
+                <Card>
+                  <CardHeader>
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/60 flex items-center justify-center shrink-0">
+                          <Home size={18} className="text-amber-600 dark:text-amber-400" />
+                        </div>
+                        <div>
+                          <CardTitle>My Household & Family Tree</CardTitle>
+                          <CardDescription>
+                            Opisyal na talaan ng inyong sambahayan (Household) at relasyon ng bawat miyembro ng pamilya.
+                          </CardDescription>
+                        </div>
+                      </div>
+                      {(user?.resident?.household?.household_number || user?.household?.household_number) && (
+                        <Badge variant="success" className="hidden sm:inline-flex gap-1 items-center">
+                          <Home size={11} />
+                          {user?.resident?.household?.household_number || user?.household?.household_number}
+                        </Badge>
+                      )}
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <FamilyTreeView
+                      household={user?.resident?.household || user?.household}
+                      currentResidentId={user?.resident?.id}
+                    />
+                  </CardContent>
+                </Card>
+              )}
             </div>
           )}
 

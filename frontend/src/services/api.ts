@@ -510,7 +510,7 @@ export const api = {
     updateProfile: (data: any) =>
       withFallback(
         () => client.put<{ message: string; user: User; household?: Household }>('/auth/profile', data).then(r => r.data),
-        () => ({ message: 'Profile updated successfully', user: {} as User })
+        () => ({ message: 'Profile updated successfully', user: {} as User, household: undefined as Household | undefined })
       ),
   },
 
@@ -633,6 +633,11 @@ export const api = {
     list: (params?: any) =>
       withFallback(
         () => client.get<Household[]>('/households', { params }).then(r => r.data),
+        () => mockState.households
+      ),
+    directory: () =>
+      withFallback(
+        () => client.get<Household[]>('/households/directory').then(r => r.data),
         () => mockState.households
       ),
     get: (id: string) =>

@@ -137,6 +137,9 @@ func SetupRouter() *gin.Engine {
 		protected.POST("/certificates", certHandler.Request)
 		protected.GET("/certificates/:id", certHandler.Get)
 
+		// Household directory (for residents to link/join their household in Profile Settings)
+		protected.GET("/households/directory", houseHandler.Directory)
+
 		// Staff & Admins Only endpoints
 		staffOnly := protected.Group("")
 		staffOnly.Use(middleware.RequireRoles(

@@ -63,12 +63,36 @@ func (h *HouseholdHandler) Create(c *gin.Context) {
 	db := config.DB
 	household.ID = uuid.New()
 
-	if err := db.Create(&household).Error; err != nil {
+	tx := db.Begin()
+	if err := tx.Create(&household).Error; err != nil {
+		tx.Rollback()
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create household"})
 		return
 	}
 
+	// Automatically link the assigned Head resident to this household so it appears in their Resident Profile & Family Tree
+	if household.HeadID != nil && *household.HeadID != uuid.Nil {
+		_ = tx.Model(&models.Resident{}).Where("id = ?", *household.HeadID).Updates(map[string]interface{}{
+			"household_id":         household.ID,
+			"is_household_head":    true,
+			"relationship_to_head": "Punong Pamilya (Head of Household)",
+		}).Error
+	}
+
+	tx.Commit()
+	db.Preload("Head").Preload("Members").First(&household, "id = ?", household.ID)
 	c.JSON(http.StatusCreated, household)
+}
+
+// Directory returns lightweight household options for residents to select and join their household in Profile Settings
+func (h *HouseholdHandler) Directory(c *gin.Context) {
+	db := config.DB
+	var households []models.Household
+	if err := db.Preload("Head").Order("household_number asc").Find(&households).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch household directory"})
+		return
+	}
+	c.JSON(http.StatusOK, households)
 }
 
 func (h *HouseholdHandler) Update(c *gin.Context) {
@@ -97,6 +121,15 @@ func (h *HouseholdHandler) Update(c *gin.Context) {
 		return
 	}
 
+	if household.HeadID != nil && *household.HeadID != uuid.Nil {
+		_ = db.Model(&models.Resident{}).Where("id = ?", *household.HeadID).Updates(map[string]interface{}{
+			"household_id":         household.ID,
+			"is_household_head":    true,
+			"relationship_to_head": "Punong Pamilya (Head of Household)",
+		}).Error
+	}
+
+	db.Preload("Head").Preload("Members").First(&household, "id = ?", household.ID)
 	c.JSON(http.StatusOK, household)
 }
 
@@ -130,9 +163,10 @@ func (h *HouseholdHandler) Delete(c *gin.Context) {
 
 func (h *HouseholdHandler) AssignMember(c *gin.Context) {
 	var req struct {
-		HouseholdID uuid.UUID `json:"household_id" binding:"required"`
-		ResidentID  uuid.UUID `json:"resident_id" binding:"required"`
-		IsHead      bool      `json:"is_head"`
+		HouseholdID        uuid.UUID `json:"household_id" binding:"required"`
+		ResidentID         uuid.UUID `json:"resident_id" binding:"required"`
+		IsHead             bool      `json:"is_head"`
+		RelationshipToHead string    `json:"relationship_to_head"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -142,10 +176,18 @@ func (h *HouseholdHandler) AssignMember(c *gin.Context) {
 	db := config.DB
 	tx := db.Begin()
 
+	rel := req.RelationshipToHead
+	if req.IsHead && rel == "" {
+		rel = "Punong Pamilya (Head of Household)"
+	} else if rel == "" {
+		rel = "Miyembro"
+	}
+
 	// Assign resident to household
 	if err := tx.Model(&models.Resident{}).Where("id = ?", req.ResidentID).Updates(map[string]interface{}{
-		"household_id":      req.HouseholdID,
-		"is_household_head": req.IsHead,
+		"household_id":         req.HouseholdID,
+		"is_household_head":    req.IsHead,
+		"relationship_to_head": rel,
 	}).Error; err != nil {
 		tx.Rollback()
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to assign resident"})
