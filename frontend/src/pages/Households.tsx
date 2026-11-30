@@ -152,7 +152,14 @@ export const Households: React.FC = () => {
       head_education: h.head_education || 'College',
       head_occupation: h.head_occupation || (h.head?.occupation || ''),
       head_monthly_income: h.head_monthly_income || '',
-      family_members_list: h.family_members_list || [],
+      family_members_list: (h.family_members_list || []).map((m) => {
+        if (m.first_name || m.last_name) return m;
+        const parts = (m.full_name || '').trim().split(/\s+/).filter(Boolean);
+        const first_name = parts[0] || '';
+        const last_name = parts.length > 1 ? parts[parts.length - 1] : '';
+        const middle_name = parts.length > 2 ? parts.slice(1, -1).join(' ') : '';
+        return { ...m, first_name, middle_name, last_name };
+      }),
       housing_tenure: h.housing_tenure || 'Owned',
       house_materials: h.house_materials || 'Concrete',
       number_of_rooms: h.number_of_rooms || '2',
@@ -188,6 +195,9 @@ export const Households: React.FC = () => {
         ...form.family_members_list,
         {
           id: Date.now().toString(),
+          first_name: '',
+          middle_name: '',
+          last_name: '',
           full_name: '',
           relation: 'Asawa (Spouse)',
           birthdate: '',
@@ -209,12 +219,20 @@ export const Households: React.FC = () => {
 
   const handleUpdateFamilyMember = (index: number, field: keyof HouseholdMemberInfo, value: string) => {
     const updated = [...form.family_members_list];
-    updated[index] = { ...updated[index], [field]: value };
+    const next = { ...updated[index], [field]: value };
+    if (field === 'first_name' || field === 'middle_name' || field === 'last_name') {
+      next.full_name = [next.first_name, next.middle_name, next.last_name]
+        .map((s) => (s || '').trim())
+        .filter(Boolean)
+        .join(' ');
+    }
+    updated[index] = next;
     setForm({ ...form, family_members_list: updated });
   };
 
   const handleAddResidentToFamily = (r: Resident) => {
-    const exists = form.family_members_list.some(m => m.id === r.id || m.full_name.toLowerCase().trim() === `${r.first_name} ${r.last_name}`.toLowerCase().trim());
+    const fullName = `${r.first_name} ${r.middle_name ? r.middle_name + ' ' : ''}${r.last_name}${r.suffix ? ' ' + r.suffix : ''}`.trim();
+    const exists = form.family_members_list.some(m => m.id === r.id || m.full_name.toLowerCase().trim() === fullName.toLowerCase().trim());
     if (exists) {
       alert(`${r.first_name} ${r.last_name} ay kasalukuyan nang miyembro ng pamilyang ito.`);
       return;
@@ -222,7 +240,10 @@ export const Households: React.FC = () => {
 
     const newMember: HouseholdMemberInfo = {
       id: r.id,
-      full_name: `${r.first_name} ${r.middle_name ? r.middle_name + ' ' : ''}${r.last_name}${r.suffix ? ' ' + r.suffix : ''}`.trim(),
+      first_name: r.first_name || '',
+      middle_name: r.middle_name || '',
+      last_name: r.last_name || '',
+      full_name: fullName,
       relation: selectedRelationForMember,
       birthdate: r.birthdate ? r.birthdate.split('T')[0] : '',
       gender: r.gender || 'Female',
@@ -264,11 +285,27 @@ export const Households: React.FC = () => {
     e.preventDefault();
     setIsSaving(true);
     try {
-      if (editingId) {
-        await api.households.update(editingId, form);
-      } else {
-        await api.households.create(form);
+      const savedHousehold = editingId
+        ? await api.households.update(editingId, form)
+        : await api.households.create(form);
+
+      // Automatically link any family members that were selected from registered Residents
+      const targetHouseholdId = savedHousehold?.id || editingId;
+      if (targetHouseholdId && Array.isArray(form.family_members_list) && form.family_members_list.length > 0) {
+        const residentIds = new Set(residents.map((r) => r.id));
+        const linkedMembers = form.family_members_list.filter((m) => m.id && residentIds.has(m.id));
+        await Promise.allSettled(
+          linkedMembers.map((m) =>
+            api.households.assignMember({
+              household_id: targetHouseholdId,
+              resident_id: m.id,
+              is_head: false,
+              relationship_to_head: m.relation || 'Miyembro ng Pamilya',
+            })
+          )
+        );
       }
+
       setShowModal(false);
       fetchHouseholds();
     } catch {
@@ -1104,6 +1141,9 @@ export const Households: React.FC = () => {
                                   updated[idx] = {
                                     ...updated[idx],
                                     id: r.id,
+                                    first_name: r.first_name || '',
+                                    middle_name: r.middle_name || '',
+                                    last_name: r.last_name || '',
                                     full_name: `${r.first_name} ${r.middle_name ? r.middle_name + ' ' : ''}${r.last_name}${r.suffix ? ' ' + r.suffix : ''}`.trim(),
                                     birthdate: r.birthdate ? r.birthdate.split('T')[0] : '',
                                     gender: r.gender || 'Female',
@@ -1135,16 +1175,42 @@ export const Households: React.FC = () => {
 
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <div className="space-y-1">
-                              <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase block">Buong Pangalan *</label>
+                              <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase block">First Name (Unang Pangalan) *</label>
                               <input
                                 type="text"
-                                placeholder="Maria Dela Cruz"
-                                value={m.full_name}
-                                onChange={(e) => handleUpdateFamilyMember(idx, 'full_name', e.target.value)}
+                                required
+                                placeholder="Maria"
+                                value={m.first_name || ''}
+                                onChange={(e) => handleUpdateFamilyMember(idx, 'first_name', e.target.value)}
                                 className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-gov-blue-500 text-slate-800 dark:text-white"
                               />
                             </div>
 
+                            <div className="space-y-1">
+                              <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase block">Middle Name (Gitnang Pangalan)</label>
+                              <input
+                                type="text"
+                                placeholder="Santos"
+                                value={m.middle_name || ''}
+                                onChange={(e) => handleUpdateFamilyMember(idx, 'middle_name', e.target.value)}
+                                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-gov-blue-500 text-slate-800 dark:text-white"
+                              />
+                            </div>
+
+                            <div className="space-y-1">
+                              <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase block">Last Name (Apelyido) *</label>
+                              <input
+                                type="text"
+                                required
+                                placeholder="Dela Cruz"
+                                value={m.last_name || ''}
+                                onChange={(e) => handleUpdateFamilyMember(idx, 'last_name', e.target.value)}
+                                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-gov-blue-500 text-slate-800 dark:text-white"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div className="space-y-1">
                               <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase block">Relasyon sa Head *</label>
                               <select

@@ -42,6 +42,9 @@ export interface Resident {
 
 export interface HouseholdMemberInfo {
   id?: string;
+  first_name?: string;
+  middle_name?: string;
+  last_name?: string;
   full_name: string;
   relation: string;
   birthdate: string;
