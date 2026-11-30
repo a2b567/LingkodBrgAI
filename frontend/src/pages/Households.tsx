@@ -11,6 +11,7 @@ import { PageHeader, Badge, Button, EmptyState } from '../components/ui';
 import { usePrivacyStore } from '../store/privacyStore';
 import { maskAddress } from '../utils/privacy';
 import { HouseholdDetailsModal } from '../components/HouseholdDetailsModal';
+import { FamilyTreeView } from '../components/FamilyTreeView';
 
 
 export const Households: React.FC = () => {
@@ -152,14 +153,32 @@ export const Households: React.FC = () => {
       head_education: h.head_education || 'College',
       head_occupation: h.head_occupation || (h.head?.occupation || ''),
       head_monthly_income: h.head_monthly_income || '',
-      family_members_list: (h.family_members_list || []).map((m) => {
-        if (m.first_name || m.last_name) return m;
-        const parts = (m.full_name || '').trim().split(/\s+/).filter(Boolean);
-        const first_name = parts[0] || '';
-        const last_name = parts.length > 1 ? parts[parts.length - 1] : '';
-        const middle_name = parts.length > 2 ? parts.slice(1, -1).join(' ') : '';
-        return { ...m, first_name, middle_name, last_name };
-      }),
+      family_members_list: (h.family_members_list && h.family_members_list.length > 0
+        ? h.family_members_list.map((m) => {
+            if (m.first_name || m.last_name) return m;
+            const parts = (m.full_name || '').trim().split(/\s+/).filter(Boolean);
+            const first_name = parts[0] || '';
+            const last_name = parts.length > 1 ? parts[parts.length - 1] : '';
+            const middle_name = parts.length > 2 ? parts.slice(1, -1).join(' ') : '';
+            return { ...m, first_name, middle_name, last_name };
+          })
+        : (h.members || [])
+            .filter((m) => !m.is_household_head && m.id !== h.head_id)
+            .map((m) => ({
+              id: m.id,
+              first_name: m.first_name || '',
+              middle_name: m.middle_name || '',
+              last_name: m.last_name || '',
+              full_name: `${m.first_name} ${m.middle_name ? m.middle_name + ' ' : ''}${m.last_name}`.trim(),
+              relation: m.relationship_to_head || 'Miyembro ng Pamilya',
+              birthdate: m.birthdate ? m.birthdate.split('T')[0] : '',
+              gender: m.gender || 'Female',
+              civil_status: m.civil_status || 'Single',
+              education_level: 'High School',
+              occupation: m.occupation || '',
+              monthly_income: '0',
+            }))
+      ),
       housing_tenure: h.housing_tenure || 'Owned',
       house_materials: h.house_materials || 'Concrete',
       number_of_rooms: h.number_of_rooms || '2',
@@ -1290,6 +1309,33 @@ export const Households: React.FC = () => {
                           </div>
                         </div>
                       ))}
+                    </div>
+                  )}
+
+                  {/* Live Family Tree Preview connected directly to Tab 1 Head + Tab 2 Members */}
+                  {(form.head_first_name || form.head_last_name || form.family_members_list.length > 0) && (
+                    <div className="pt-2">
+                      <FamilyTreeView
+                        compact
+                        household={{
+                          id: editingId || 'preview',
+                          household_number: form.household_number || 'HH-PREVIEW',
+                          poverty_level: form.poverty_level,
+                          purok: form.purok,
+                          address: form.address || 'Barangay Santa Cruz, Bay, Laguna',
+                          is_4ps_member: form.is_4ps_member,
+                          head_first_name: form.head_first_name,
+                          head_middle_name: form.head_middle_name,
+                          head_last_name: form.head_last_name,
+                          head_birthdate: form.head_birthdate,
+                          head_gender: form.head_gender,
+                          head_civil_status: form.head_civil_status,
+                          head_occupation: form.head_occupation,
+                          family_members_list: form.family_members_list,
+                          created_at: '',
+                          updated_at: '',
+                        }}
+                      />
                     </div>
                   )}
                 </div>

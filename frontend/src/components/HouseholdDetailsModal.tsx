@@ -3,9 +3,10 @@ import {
   Home, MapPin, Users, User, XCircle,
   DollarSign, Phone, Sparkles, CheckCircle2, Heart,
   Shield, Droplets, Zap, Trash2 as TrashIcon, 
-  MoreHorizontal, Building2, ExternalLink,
+  MoreHorizontal, Building2, ExternalLink, GitBranch,
 } from 'lucide-react';
 import type { Household, HouseholdMemberInfo, Resident } from '../types';
+import { FamilyTreeView } from './FamilyTreeView';
 
 // ─── Helper ────────────────────────────────────────────────────────────────
 function computeAge(birthdate?: string): string {
@@ -74,7 +75,7 @@ interface Props {
   onEdit?: (h: Household) => void;
 }
 
-type TabKey = 'head' | 'members' | 'location' | 'economy';
+type TabKey = 'head' | 'members' | 'tree' | 'location' | 'economy';
 
 // ══════════════════════════════════════════════════════════════════════════
 export const HouseholdDetailsModal: React.FC<Props> = ({ household: h, onClose, onEdit }) => {
@@ -97,6 +98,7 @@ export const HouseholdDetailsModal: React.FC<Props> = ({ household: h, onClose, 
   const tabs: { key: TabKey; label: string; icon: React.ReactNode }[] = [
     { key: 'head', label: 'Household Head', icon: <User size={13} /> },
     { key: 'members', label: `Family Members (${totalMemberCount})`, icon: <Users size={13} /> },
+    { key: 'tree', label: 'Family Tree', icon: <GitBranch size={13} /> },
     { key: 'location', label: 'Location & Housing', icon: <Home size={13} /> },
     { key: 'economy', label: 'Socio-Economic', icon: <DollarSign size={13} /> },
   ];
@@ -262,10 +264,20 @@ export const HouseholdDetailsModal: React.FC<Props> = ({ household: h, onClose, 
             </div>
           )}
 
+          {/* ── TAB 2B: Visual Family Tree ────────────────────────────── */}
+          {activeTab === 'tree' && (
+            <div className="space-y-4">
+              <SectionTitle icon={<GitBranch size={14} />} title="Visual Household & Family Tree" />
+              <FamilyTreeView household={h} />
+            </div>
+          )}
+
           {/* ── TAB 2: Family Members ─────────────────────────────────── */}
           {activeTab === 'members' && (
             <div className="space-y-5">
               <SectionTitle icon={<Users size={14} />} title={`Komposisyon ng Pamilya · ${totalMemberCount} miyembro`} />
+
+              <FamilyTreeView household={h} compact />
 
               {/* Combined member count banner */}
               {totalMemberCount === 0 ? (
