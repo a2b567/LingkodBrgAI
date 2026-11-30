@@ -274,10 +274,10 @@ export const Settings: React.FC = () => {
       desc: 'Lush mountain landscape and tranquil lake waters of Laguna',
     },
     {
-      name: 'Philippine National Flag & Horizon',
-      url: 'https://images.unsplash.com/photo-1532375810709-75b1da00537c?auto=format&fit=crop&w=1600&q=80',
-      preview: 'https://images.unsplash.com/photo-1532375810709-75b1da00537c?auto=format&fit=crop&w=400&q=80',
-      desc: 'Patriotic civic colors of the Republic of the Philippines',
+      name: 'Barangay Sta. Cruz Hall (Official)',
+      url: '/brgy-santacruz-hall.jpg',
+      preview: '/brgy-santacruz-hall.jpg',
+      desc: 'Official Barangay Sta. Cruz Hall & Health Center, Bay, Laguna',
     },
     {
       name: 'High-Tech Digital Governance Mesh',
