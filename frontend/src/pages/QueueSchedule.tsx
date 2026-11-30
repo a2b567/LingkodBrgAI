@@ -3,10 +3,19 @@ import { Link } from 'react-router-dom';
 import { 
   Calendar as CalendarIcon, Clock, Volume2, VolumeX, Monitor, Plus, 
   ChevronLeft, ChevronRight, CheckCircle2, Zap, FileText, X, PhoneCall, Sparkles,
-  Trash2, RotateCcw
+  Trash2, RotateCcw, Edit2, Save, AlertTriangle
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { api } from '../services/api';
+import {
+  DEFAULT_PORTAL_CONFIG,
+  formatBusinessHoursSummary,
+  generateOperatingTimeSlots,
+  isDateOpenForPickup,
+  readLocalPortalConfig,
+  saveLocalPortalConfig,
+  type PortalConfig,
+} from '../utils/operatingHours';
 
 interface QueueSlot {
   id: string;
@@ -28,17 +37,66 @@ export const QueueSchedule: React.FC = () => {
   const [queueSlots, setQueueSlots] = useState<QueueSlot[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
+  // Operating Hours Configuration (synced with Settings & Supabase)
+  const [portalConfig, setPortalConfig] = useState<PortalConfig>(() => readLocalPortalConfig());
+  const [isHoursModalOpen, setIsHoursModalOpen] = useState(false);
+  const [editHoursDraft, setEditHoursDraft] = useState<PortalConfig>(() => readLocalPortalConfig());
+  const [isSavingHours, setIsSavingHours] = useState(false);
+
+  const timeSlots = generateOperatingTimeSlots(portalConfig);
+  const isSelectedDayOpen = isDateOpenForPickup(selectedDate, portalConfig.open_days);
+
   // Form inputs for scheduling slot
   const [residentName, setResidentName] = useState(user?.username || '');
   const [certType, setCertType] = useState('Barangay Clearance');
-  const [timeSlot, setTimeSlot] = useState('09:00 AM');
+  const [timeSlot, setTimeSlot] = useState(timeSlots[0] || '08:00 AM');
   const [isPriority, setIsPriority] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const timeSlots = [
-    '07:00 AM', '08:00 AM', '09:00 AM', '10:00 AM', '11:00 AM',
-    '01:00 PM', '02:00 PM', '03:00 PM', '04:00 PM'
-  ];
+  useEffect(() => {
+    api.settings.getPortalConfig().then((cfg: any) => {
+      if (cfg && typeof cfg === 'object') {
+        const merged: PortalConfig = { ...DEFAULT_PORTAL_CONFIG, ...cfg };
+        setPortalConfig(merged);
+        setEditHoursDraft(merged);
+        saveLocalPortalConfig(merged);
+      }
+    }).catch(() => {});
+
+    const handleConfigUpdate = (e: any) => {
+      if (e?.detail) {
+        const merged: PortalConfig = { ...DEFAULT_PORTAL_CONFIG, ...e.detail };
+        setPortalConfig(merged);
+        setEditHoursDraft(merged);
+      }
+    };
+    window.addEventListener('portal-config-updated', handleConfigUpdate);
+    return () => window.removeEventListener('portal-config-updated', handleConfigUpdate);
+  }, []);
+
+  useEffect(() => {
+    if (timeSlots.length > 0 && !timeSlots.includes(timeSlot)) {
+      setTimeSlot(timeSlots[0]);
+    }
+  }, [portalConfig.open_time, portalConfig.close_time, portalConfig.lunch_start, portalConfig.lunch_end]);
+
+  const handleSaveOperatingHours = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSavingHours(true);
+    const payload: PortalConfig = {
+      ...editHoursDraft,
+      business_hours:
+        editHoursDraft.business_hours.trim() ||
+        formatBusinessHoursSummary(editHoursDraft.open_days, editHoursDraft.open_time, editHoursDraft.close_time),
+    };
+    try {
+      await api.settings.updatePortalConfig(payload);
+    } catch {}
+    saveLocalPortalConfig(payload);
+    setPortalConfig(payload);
+    setIsSavingHours(false);
+    setIsHoursModalOpen(false);
+  };
 
   // Helper date formatting
   const formattedDateHeader = new Date(selectedDate).toLocaleDateString('en-US', {
@@ -296,6 +354,25 @@ export const QueueSchedule: React.FC = () => {
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium">
             Schedule document collection slots, call live pickup queue numbers, and manage daily counter loads
           </p>
+          <div className="flex items-center gap-2 flex-wrap pt-1">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-gov-blue-50 dark:bg-gov-blue-950/60 border border-gov-blue-200 dark:border-gov-blue-800 text-[11px] font-bold text-gov-blue-700 dark:text-gov-blue-300">
+              <Clock size={12} />
+              Operating Hours: {portalConfig.business_hours}
+            </span>
+            {isStaff && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditHoursDraft(portalConfig);
+                  setIsHoursModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/50 border border-amber-200 dark:border-amber-800 text-[11px] font-bold text-amber-700 dark:text-amber-300 transition-colors cursor-pointer"
+              >
+                <Edit2 size={11} />
+                Edit Operating Hours
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="flex items-center gap-3 flex-wrap">
@@ -555,14 +632,18 @@ export const QueueSchedule: React.FC = () => {
             {weekDays.map((d, idx) => {
               const dStr = d.toISOString().split('T')[0];
               const isSelected = dStr === selectedDate;
+              const isOpen = isDateOpenForPickup(dStr, portalConfig.open_days);
               return (
                 <button
                   key={idx}
                   onClick={() => setSelectedDate(dStr)}
+                  title={isOpen ? 'Open for Pickup' : 'Closed (Outside Operating Days)'}
                   className={`py-2 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
                     isSelected 
                       ? 'bg-gov-blue-600 text-white shadow-md shadow-gov-blue-600/30' 
-                      : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      : isOpen
+                      ? 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      : 'text-slate-400 dark:text-slate-600 bg-slate-100/60 dark:bg-slate-950/50 line-through opacity-65'
                   }`}
                 >
                   {d.getDate()}
@@ -574,6 +655,15 @@ export const QueueSchedule: React.FC = () => {
           <div className="text-center text-[10px] font-extrabold uppercase tracking-widest text-slate-600 dark:text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-800/80">
             {formattedDateHeader}
           </div>
+
+          {!isSelectedDayOpen && (
+            <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 text-[11px] font-semibold flex items-start gap-2">
+              <AlertTriangle size={15} className="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+              <span>
+                Sarado ang Barangay Hall sa napiling petsa. Operating Hours: <strong>{portalConfig.business_hours}</strong>.
+              </span>
+            </div>
+          )}
 
           {/* Slot Load list */}
           <div className="space-y-3 pt-2">
@@ -800,6 +890,13 @@ export const QueueSchedule: React.FC = () => {
                 </label>
               </div>
 
+              {!isSelectedDayOpen && (
+                <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-[11px] font-semibold flex items-center gap-2">
+                  <AlertTriangle size={14} className="shrink-0" />
+                  <span>Closed day selected. Please pick an open day ({portalConfig.business_hours}).</span>
+                </div>
+              )}
+
               <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
                 <button
                   type="button"
@@ -810,10 +907,174 @@ export const QueueSchedule: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || !isSelectedDayOpen}
                   className="px-4 py-2 bg-gov-blue-600 hover:bg-gov-blue-700 text-white rounded-xl font-bold text-xs transition-colors disabled:opacity-50"
                 >
                   Confirm Queue Slot
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Operating Hours Modal (Staff / Captain) */}
+      {isHoursModalOpen && isStaff && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl overflow-hidden">
+            <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400">
+                  <Clock size={18} />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase">Edit Service Operating Hours</h3>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Synced with Settings & Pickup Queue Time Slots</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsHoursModalOpen(false)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveOperatingHours} className="p-5 space-y-4">
+              <div>
+                <label className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block mb-2">
+                  Operating Days (Mga Bukas na Araw)
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { idx: 1, label: 'Mon' },
+                    { idx: 2, label: 'Tue' },
+                    { idx: 3, label: 'Wed' },
+                    { idx: 4, label: 'Thu' },
+                    { idx: 5, label: 'Fri' },
+                    { idx: 6, label: 'Sat' },
+                    { idx: 0, label: 'Sun' },
+                  ].map((d) => {
+                    const active = editHoursDraft.open_days.includes(d.idx);
+                    return (
+                      <button
+                        key={d.idx}
+                        type="button"
+                        onClick={() => {
+                          const next = active
+                            ? editHoursDraft.open_days.filter((x) => x !== d.idx)
+                            : [...editHoursDraft.open_days, d.idx].sort((a, b) => a - b);
+                          const safeNext = next.length > 0 ? next : [1];
+                          setEditHoursDraft({
+                            ...editHoursDraft,
+                            open_days: safeNext,
+                            business_hours: formatBusinessHoursSummary(safeNext, editHoursDraft.open_time, editHoursDraft.close_time),
+                          });
+                        }}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                          active
+                            ? 'bg-gov-blue-600 text-white border-gov-blue-600'
+                            : 'bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                        }`}
+                      >
+                        {d.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block mb-1">Opening Time</label>
+                  <input
+                    type="time"
+                    value={editHoursDraft.open_time}
+                    onChange={(e) => setEditHoursDraft({
+                      ...editHoursDraft,
+                      open_time: e.target.value,
+                      business_hours: formatBusinessHoursSummary(editHoursDraft.open_days, e.target.value, editHoursDraft.close_time),
+                    })}
+                    required
+                    className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block mb-1">Closing Time</label>
+                  <input
+                    type="time"
+                    value={editHoursDraft.close_time}
+                    onChange={(e) => setEditHoursDraft({
+                      ...editHoursDraft,
+                      close_time: e.target.value,
+                      business_hours: formatBusinessHoursSummary(editHoursDraft.open_days, editHoursDraft.open_time, e.target.value),
+                    })}
+                    required
+                    className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold text-slate-900 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block mb-1">Lunch Start (Optional)</label>
+                  <input
+                    type="time"
+                    value={editHoursDraft.lunch_start}
+                    onChange={(e) => setEditHoursDraft({ ...editHoursDraft, lunch_start: e.target.value })}
+                    className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block mb-1">Lunch End (Optional)</label>
+                  <input
+                    type="time"
+                    value={editHoursDraft.lunch_end}
+                    onChange={(e) => setEditHoursDraft({ ...editHoursDraft, lunch_end: e.target.value })}
+                    className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold text-slate-900 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block mb-1">Display Label</label>
+                <input
+                  type="text"
+                  value={editHoursDraft.business_hours}
+                  onChange={(e) => setEditHoursDraft({ ...editHoursDraft, business_hours: e.target.value })}
+                  className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block mb-1.5">
+                  Preview Time Slots:
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {generateOperatingTimeSlots(editHoursDraft).map((s) => (
+                    <span key={s} className="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] font-mono font-bold text-slate-700 dark:text-slate-200">
+                      {s}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsHoursModalOpen(false)}
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl font-bold text-xs cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingHours}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-gov-blue-600 hover:bg-gov-blue-700 text-white rounded-xl font-bold text-xs cursor-pointer disabled:opacity-50"
+                >
+                  <Save size={13} />
+                  {isSavingHours ? 'Saving...' : 'Save Operating Hours'}
                 </button>
               </div>
             </form>

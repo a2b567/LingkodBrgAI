@@ -14,6 +14,13 @@ import type { Household } from '../types';
 import { PageHeader, Card, CardHeader, CardTitle, CardDescription, CardContent, Button, Input, Badge, Modal } from '../components/ui';
 import { FamilyTreeView } from '../components/FamilyTreeView';
 import { capitalizeName } from '../utils/formatName';
+import {
+  DEFAULT_PORTAL_CONFIG,
+  formatBusinessHoursSummary,
+  generateOperatingTimeSlots,
+  readLocalPortalConfig,
+  saveLocalPortalConfig,
+} from '../utils/operatingHours';
 import { playNotificationSound, isNotificationSoundEnabled, setNotificationSoundEnabled } from '../utils/notificationSound';
 
 type ActiveTab = 'profile' | 'notifications' | 'security' | 'portal' | 'kiosk' | 'fees' | 'danger';
@@ -105,12 +112,37 @@ export const Settings: React.FC = () => {
     setTimeout(() => setTestAlertSent(false), 3500);
   };
 
-  // Landing Page Config
-  const [address, setAddress] = useState(localStorage.getItem('brgy_address') || 'Brgy. Hall, Main Road, Laguna');
-  const [hotline, setHotline] = useState(localStorage.getItem('brgy_hotline') || '(049) 123-4567');
-  const [landingEmail, setLandingEmail] = useState(localStorage.getItem('brgy_email') || 'info@barangay.gov.ph');
-  const [businessHours, setBusinessHours] = useState(localStorage.getItem('brgy_hours') || 'Mon-Fri: 8:00 AM - 5:00 PM');
+  // Landing Page & Operating Hours Config (Synced with Supabase + Pickup & Queue Schedule)
+  const initialPortalCfg = readLocalPortalConfig();
+  const [address, setAddress] = useState(initialPortalCfg.address);
+  const [hotline, setHotline] = useState(initialPortalCfg.hotline);
+  const [landingEmail, setLandingEmail] = useState(initialPortalCfg.email);
+  const [businessHours, setBusinessHours] = useState(initialPortalCfg.business_hours);
+  const [openDays, setOpenDays] = useState<number[]>(initialPortalCfg.open_days);
+  const [openTime, setOpenTime] = useState(initialPortalCfg.open_time);
+  const [closeTime, setCloseTime] = useState(initialPortalCfg.close_time);
+  const [lunchStart, setLunchStart] = useState(initialPortalCfg.lunch_start);
+  const [lunchEnd, setLunchEnd] = useState(initialPortalCfg.lunch_end);
+  const [isSavingPortal, setIsSavingPortal] = useState(false);
   const [landingSuccessMsg, setLandingSuccessMsg] = useState('');
+
+  useEffect(() => {
+    api.settings.getPortalConfig().then((cfg: any) => {
+      if (cfg && typeof cfg === 'object') {
+        const merged = { ...DEFAULT_PORTAL_CONFIG, ...cfg };
+        setAddress(merged.address);
+        setHotline(merged.hotline);
+        setLandingEmail(merged.email);
+        setBusinessHours(merged.business_hours);
+        setOpenDays(Array.isArray(merged.open_days) && merged.open_days.length > 0 ? merged.open_days : DEFAULT_PORTAL_CONFIG.open_days);
+        setOpenTime(merged.open_time || DEFAULT_PORTAL_CONFIG.open_time);
+        setCloseTime(merged.close_time || DEFAULT_PORTAL_CONFIG.close_time);
+        setLunchStart(merged.lunch_start ?? DEFAULT_PORTAL_CONFIG.lunch_start);
+        setLunchEnd(merged.lunch_end ?? DEFAULT_PORTAL_CONFIG.lunch_end);
+        saveLocalPortalConfig(merged);
+      }
+    }).catch(() => {});
+  }, []);
 
   // Official Emergency SOS Hotlines (Captain Editable)
   const defaultPortalHotlines = [
@@ -566,13 +598,42 @@ export const Settings: React.FC = () => {
     window.location.reload();
   };
 
-  const handleLandingSave = () => {
-    localStorage.setItem('brgy_address', address);
-    localStorage.setItem('brgy_hotline', hotline);
-    localStorage.setItem('brgy_email', landingEmail);
-    localStorage.setItem('brgy_hours', businessHours);
-    setLandingSuccessMsg("Portal contact configuration saved successfully.");
-    setTimeout(() => setLandingSuccessMsg(''), 4000);
+  const handleToggleOpenDay = (dayIndex: number) => {
+    setOpenDays((prev) => {
+      const next = prev.includes(dayIndex)
+        ? prev.filter((d) => d !== dayIndex)
+        : [...prev, dayIndex].sort((a, b) => a - b);
+      const safeNext = next.length > 0 ? next : [1];
+      setBusinessHours(formatBusinessHoursSummary(safeNext, openTime, closeTime));
+      return safeNext;
+    });
+  };
+
+  const handleLandingSave = async () => {
+    setIsSavingPortal(true);
+    const payload = {
+      address: address.trim(),
+      hotline: hotline.trim(),
+      email: landingEmail.trim(),
+      business_hours: businessHours.trim() || formatBusinessHoursSummary(openDays, openTime, closeTime),
+      open_days: openDays,
+      open_time: openTime,
+      close_time: closeTime,
+      lunch_start: lunchStart,
+      lunch_end: lunchEnd,
+    };
+    try {
+      await api.settings.updatePortalConfig(payload);
+      saveLocalPortalConfig(payload);
+      setLandingSuccessMsg("Portal contact & operating hours saved and synced to Pickup & Queue Schedule!");
+      setTimeout(() => setLandingSuccessMsg(''), 5000);
+    } catch {
+      saveLocalPortalConfig(payload);
+      setLandingSuccessMsg("Saved locally. Operating hours updated for Pickup & Queue Schedule.");
+      setTimeout(() => setLandingSuccessMsg(''), 5000);
+    } finally {
+      setIsSavingPortal(false);
+    }
   };
 
   const handleAddAnnouncement = async (e: React.FormEvent) => {
@@ -1612,13 +1673,128 @@ export const Settings: React.FC = () => {
                     </div>
                   )}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <Input label="Barangay Hall Address" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="e.g. Brgy. Hall, Main Road, Laguna" />
-                    <Input label="Emergency Hotline Phone" value={hotline} onChange={(e) => setHotline(e.target.value)} placeholder="e.g. (049) 123-4567" />
-                    <Input label="Public Inquiries Email" type="email" value={landingEmail} onChange={(e) => setLandingEmail(e.target.value)} placeholder="e.g. info@barangay.gov.ph" />
-                    <Input label="Service Operating Hours" value={businessHours} onChange={(e) => setBusinessHours(e.target.value)} placeholder="e.g. Mon-Fri: 8:00 AM - 5:00 PM" />
+                    <Input label="Barangay Hall Address" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="e.g. F.T. San Luis Ave., Barangay Santa Cruz, Bay, Laguna" />
+                    <Input label="Emergency Hotline Phone" value={hotline} onChange={(e) => setHotline(e.target.value)} placeholder="e.g. (049) 501-2749" />
+                    <Input label="Public Inquiries Email" type="email" value={landingEmail} onChange={(e) => setLandingEmail(e.target.value)} placeholder="e.g. info@santacruzbay.gov.ph" />
+                    <Input label="Service Operating Hours (Display Label)" value={businessHours} onChange={(e) => setBusinessHours(e.target.value)} placeholder="e.g. Mon-Fri: 8:00 AM - 5:00 PM" />
                   </div>
+
+                  {/* Structured Operating Schedule synced to Pickup & Queue Schedule */}
+                  <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-4">
+                    <div>
+                      <p className="text-xs font-bold text-slate-900 dark:text-white">
+                        Pickup & Queue Schedule Operating Hours
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Ang mga oras at araw na ito ang awtomatikong susundin sa Certificates Pickup & Queue Schedule.
+                      </p>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-2">
+                        Operating Days (Mga Bukas na Araw)
+                      </label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[
+                          { idx: 1, label: 'Mon' },
+                          { idx: 2, label: 'Tue' },
+                          { idx: 3, label: 'Wed' },
+                          { idx: 4, label: 'Thu' },
+                          { idx: 5, label: 'Fri' },
+                          { idx: 6, label: 'Sat' },
+                          { idx: 0, label: 'Sun' },
+                        ].map((d) => {
+                          const active = openDays.includes(d.idx);
+                          return (
+                            <button
+                              key={d.idx}
+                              type="button"
+                              onClick={() => handleToggleOpenDay(d.idx)}
+                              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
+                                active
+                                  ? 'bg-gov-blue-600 text-white border-gov-blue-600 shadow-sm'
+                                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:border-gov-blue-400'
+                              }`}
+                            >
+                              {d.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">
+                          Opening Time
+                        </label>
+                        <input
+                          type="time"
+                          value={openTime}
+                          onChange={(e) => {
+                            setOpenTime(e.target.value);
+                            setBusinessHours(formatBusinessHoursSummary(openDays, e.target.value, closeTime));
+                          }}
+                          className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-semibold"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">
+                          Closing Time
+                        </label>
+                        <input
+                          type="time"
+                          value={closeTime}
+                          onChange={(e) => {
+                            setCloseTime(e.target.value);
+                            setBusinessHours(formatBusinessHoursSummary(openDays, openTime, e.target.value));
+                          }}
+                          className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-semibold"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">
+                          Lunch Start (Optional)
+                        </label>
+                        <input
+                          type="time"
+                          value={lunchStart}
+                          onChange={(e) => setLunchStart(e.target.value)}
+                          className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-semibold"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">
+                          Lunch End (Optional)
+                        </label>
+                        <input
+                          type="time"
+                          value={lunchEnd}
+                          onChange={(e) => setLunchEnd(e.target.value)}
+                          className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-semibold"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800">
+                      <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block mb-1.5">
+                        Generated Pickup & Queue Time Slots ({generateOperatingTimeSlots({ open_time: openTime, close_time: closeTime, lunch_start: lunchStart, lunch_end: lunchEnd }).length} slots):
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {generateOperatingTimeSlots({ open_time: openTime, close_time: closeTime, lunch_start: lunchStart, lunch_end: lunchEnd }).map((slot) => (
+                          <span
+                            key={slot}
+                            className="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] font-mono font-bold text-slate-700 dark:text-slate-200"
+                          >
+                            {slot}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
                   <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-end">
-                    <Button onClick={handleLandingSave} leftIcon={<Save size={14} />}>Save Contact Details</Button>
+                    <Button onClick={handleLandingSave} isLoading={isSavingPortal} leftIcon={<Save size={14} />}>Save Contact & Operating Hours</Button>
                   </div>
                 </CardContent>
               </Card>

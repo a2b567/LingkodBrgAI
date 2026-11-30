@@ -436,3 +436,125 @@ func (h *SettingsHandler) UpdateKioskWallpaper(c *gin.Context) {
 		"data":    req,
 	})
 }
+
+// PortalConfig stores the Public Portal Contact & Service Operating Hours used across the portal and Pickup & Queue Schedule.
+type PortalConfig struct {
+	Address       string `json:"address"`
+	Hotline       string `json:"hotline"`
+	Email         string `json:"email"`
+	BusinessHours string `json:"business_hours"`
+	OpenDays      []int  `json:"open_days"`   // 0=Sun .. 6=Sat
+	OpenTime      string `json:"open_time"`   // 24h "08:00"
+	CloseTime     string `json:"close_time"`  // 24h "17:00"
+	LunchStart    string `json:"lunch_start"` // 24h "12:00" (empty = no lunch break)
+	LunchEnd      string `json:"lunch_end"`   // 24h "13:00"
+	UpdatedBy     string `json:"updated_by,omitempty"`
+	UpdatedAt     string `json:"updated_at,omitempty"`
+}
+
+var defaultPortalConfig = PortalConfig{
+	Address:       "F.T. San Luis Ave., Barangay Santa Cruz, Bay, Laguna 4033",
+	Hotline:       "(049) 501-2749",
+	Email:         "info@santacruzbay.gov.ph",
+	BusinessHours: "Mon-Fri: 8:00 AM - 5:00 PM",
+	OpenDays:      []int{1, 2, 3, 4, 5},
+	OpenTime:      "08:00",
+	CloseTime:     "17:00",
+	LunchStart:    "12:00",
+	LunchEnd:      "13:00",
+}
+
+// GetPortalConfig returns the Public Portal Contact & Service Operating Hours
+func (h *SettingsHandler) GetPortalConfig(c *gin.Context) {
+	val, ok := getCachedSettingValue("portal_config")
+	if !ok {
+		c.JSON(http.StatusOK, gin.H{"data": defaultPortalConfig})
+		return
+	}
+
+	var cfg PortalConfig
+	if err := json.Unmarshal([]byte(val), &cfg); err != nil {
+		c.JSON(http.StatusOK, gin.H{"data": defaultPortalConfig})
+		return
+	}
+	if cfg.OpenTime == "" {
+		cfg.OpenTime = defaultPortalConfig.OpenTime
+	}
+	if cfg.CloseTime == "" {
+		cfg.CloseTime = defaultPortalConfig.CloseTime
+	}
+	if len(cfg.OpenDays) == 0 {
+		cfg.OpenDays = defaultPortalConfig.OpenDays
+	}
+	if cfg.BusinessHours == "" {
+		cfg.BusinessHours = defaultPortalConfig.BusinessHours
+	}
+
+	c.JSON(http.StatusOK, gin.H{"data": cfg})
+}
+
+// UpdatePortalConfig saves the Public Portal Contact & Service Operating Hours to the database
+func (h *SettingsHandler) UpdatePortalConfig(c *gin.Context) {
+	db := config.DB
+	if db == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Database unavailable"})
+		return
+	}
+
+	var req PortalConfig
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid portal configuration payload"})
+		return
+	}
+
+	if req.OpenTime == "" {
+		req.OpenTime = "08:00"
+	}
+	if req.CloseTime == "" {
+		req.CloseTime = "17:00"
+	}
+	if len(req.OpenDays) == 0 {
+		req.OpenDays = []int{1, 2, 3, 4, 5}
+	}
+
+	if usernameVal, exists := c.Get("username"); exists {
+		req.UpdatedBy = usernameVal.(string)
+	} else {
+		req.UpdatedBy = "Barangay Captain / Staff"
+	}
+	req.UpdatedAt = time.Now().Format(time.RFC3339)
+
+	dataBytes, err := json.Marshal(req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to serialize portal configuration"})
+		return
+	}
+
+	setting := models.SystemSetting{
+		Key:       "portal_config",
+		Value:     string(dataBytes),
+		UpdatedAt: time.Now(),
+	}
+
+	var existing models.SystemSetting
+	if err := db.First(&existing, "key = ?", "portal_config").Error; err != nil {
+		if createErr := db.Create(&setting).Error; createErr != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save portal configuration"})
+			return
+		}
+	} else {
+		existing.Value = setting.Value
+		existing.UpdatedAt = setting.UpdatedAt
+		if saveErr := db.Save(&existing).Error; saveErr != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update portal configuration"})
+			return
+		}
+	}
+
+	setCachedSettingValue("portal_config", setting.Value)
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": "Portal contact & operating hours saved and synced to Pickup & Queue Schedule!",
+		"data":    req,
+	})
+}

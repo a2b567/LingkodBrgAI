@@ -1318,6 +1318,43 @@ export const api = {
         () => ({ message: 'Matagumpay na na-save ang Kiosk Wallpaper!', data })
       );
     },
+
+    getPortalConfig: () =>
+      withFallback(
+        () => client.get<{ data: any }>('/settings/portal-config').then(r => r.data.data || r.data),
+        () => {
+          const defaultCfg = {
+            address: 'F.T. San Luis Ave., Barangay Santa Cruz, Bay, Laguna 4033',
+            hotline: '(049) 501-2749',
+            email: 'info@santacruzbay.gov.ph',
+            business_hours: 'Mon-Fri: 8:00 AM - 5:00 PM',
+            open_days: [1, 2, 3, 4, 5],
+            open_time: '08:00',
+            close_time: '17:00',
+            lunch_start: '12:00',
+            lunch_end: '13:00',
+          };
+          try {
+            const saved = localStorage.getItem('lingkod_portal_config');
+            if (saved) return { ...defaultCfg, ...JSON.parse(saved) };
+          } catch {}
+          return defaultCfg;
+        }
+      ),
+
+    updatePortalConfig: (data: any) => {
+      try {
+        localStorage.setItem('lingkod_portal_config', JSON.stringify(data));
+        if (data.address) localStorage.setItem('brgy_address', data.address);
+        if (data.hotline) localStorage.setItem('brgy_hotline', data.hotline);
+        if (data.email) localStorage.setItem('brgy_email', data.email);
+        if (data.business_hours) localStorage.setItem('brgy_hours', data.business_hours);
+      } catch {}
+      return withFallback(
+        () => client.put<{ message: string; data: any }>('/settings/portal-config', data).then(r => r.data),
+        () => ({ message: 'Portal contact & operating hours saved!', data })
+      );
+    },
   },
 };
 
