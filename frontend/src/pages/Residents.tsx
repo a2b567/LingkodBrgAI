@@ -10,6 +10,7 @@ import { api } from '../services/api';
 import type { Resident } from '../types';
 import { usePrivacyStore } from '../store/privacyStore';
 import { maskEmail, maskAddress } from '../utils/privacy';
+import { capitalizeName } from '../utils/formatName';
 import { FamilyTreeView } from '../components/FamilyTreeView';
 
 export const Residents: React.FC = () => {
@@ -746,7 +747,7 @@ export const Residents: React.FC = () => {
                             {r.profile_photo ? (
                               <img src={`http://localhost:8080${r.profile_photo}`} alt="" className="w-full h-full object-cover" />
                             ) : (
-                              <span className="text-[10px] font-black text-slate-500 dark:text-slate-400">{(r.first_name?.[0] || 'R')}{(r.last_name?.[0] || 'D')}</span>
+                              <span className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase">{(r.first_name?.[0] || 'R').toUpperCase()}{(r.last_name?.[0] || 'D').toUpperCase()}</span>
                             )}
                           </div>
                           <div>
@@ -757,7 +758,7 @@ export const Residents: React.FC = () => {
                                 className="font-bold text-left hover:text-gov-blue-600 dark:hover:text-gov-blue-400 transition-colors cursor-pointer"
                                 title="Buksan ang Resident Profile, Household at Family Tree"
                               >
-                                {r.last_name || 'Resident'}, {r.first_name || ''} {r.middle_name || ''}
+                                {capitalizeName(r.last_name) || 'Resident'}, {capitalizeName(r.first_name)} {capitalizeName(r.middle_name)}
                               </button>
                               {isDuplicateName && (
                                 <span className="px-1.5 py-0.5 bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[8px] font-black uppercase rounded border border-amber-500/30 flex items-center gap-1" title="May higit sa isang profile ang pangalang ito. Bawal ang duplicate profile.">
@@ -966,15 +967,15 @@ export const Residents: React.FC = () => {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="space-y-1">
                     <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase block">First Name (Unang Pangalan) *</label>
-                    <input type="text" required title="First Name" placeholder="Juan" value={form.first_name} onChange={(e) => setForm({...form, first_name: e.target.value})} className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-gov-blue-500 transition-colors font-medium text-slate-900 dark:text-white" />
+                    <input type="text" required title="First Name" placeholder="Juan" value={form.first_name} onChange={(e) => setForm({...form, first_name: capitalizeName(e.target.value)})} className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-gov-blue-500 transition-colors font-medium text-slate-900 dark:text-white" />
                   </div>
                   <div className="space-y-1">
                     <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase block">Middle Name (Gitnang Pangalan)</label>
-                    <input type="text" title="Middle Name" placeholder="Mercado" value={form.middle_name} onChange={(e) => setForm({...form, middle_name: e.target.value})} className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-gov-blue-500 transition-colors font-medium text-slate-900 dark:text-white" />
+                    <input type="text" title="Middle Name" placeholder="Mercado" value={form.middle_name} onChange={(e) => setForm({...form, middle_name: capitalizeName(e.target.value)})} className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-gov-blue-500 transition-colors font-medium text-slate-900 dark:text-white" />
                   </div>
                   <div className="space-y-1">
                     <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase block">Last Name (Apelyido) *</label>
-                    <input type="text" required title="Last Name" placeholder="Dela Cruz" value={form.last_name} onChange={(e) => setForm({...form, last_name: e.target.value})} className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-gov-blue-500 transition-colors font-medium text-slate-900 dark:text-white" />
+                    <input type="text" required title="Last Name" placeholder="Dela Cruz" value={form.last_name} onChange={(e) => setForm({...form, last_name: capitalizeName(e.target.value)})} className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-gov-blue-500 transition-colors font-medium text-slate-900 dark:text-white" />
                   </div>
                 </div>
 

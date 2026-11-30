@@ -20,6 +20,27 @@ import (
 
 type ResidentHandler struct{}
 
+// titleCaseName capitalizes the first letter of each word and hyphenated segment in a person's name.
+func titleCaseName(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return ""
+	}
+	words := strings.Fields(s)
+	for i, w := range words {
+		parts := strings.Split(w, "-")
+		for j, p := range parts {
+			runes := []rune(strings.ToLower(p))
+			if len(runes) > 0 {
+				runes[0] = []rune(strings.ToUpper(string(runes[0])))[0]
+				parts[j] = string(runes)
+			}
+		}
+		words[i] = strings.Join(parts, "-")
+	}
+	return strings.Join(words, " ")
+}
+
 func (h *ResidentHandler) List(c *gin.Context) {
 	db := config.DB
 	var residents []models.Resident
@@ -140,6 +161,10 @@ func (h *ResidentHandler) Create(c *gin.Context) {
 			return
 		}
 	}
+
+	resident.FirstName = titleCaseName(resident.FirstName)
+	resident.MiddleName = titleCaseName(resident.MiddleName)
+	resident.LastName = titleCaseName(resident.LastName)
 
 	resident.ID = uuid.New()
 	resident.QRID = "QR-RES-" + strings.ReplaceAll(uuid.New().String()[:8], "-", "")
@@ -262,6 +287,9 @@ func (h *ResidentHandler) Update(c *gin.Context) {
 		return
 	}
 
+	resident.FirstName = titleCaseName(resident.FirstName)
+	resident.MiddleName = titleCaseName(resident.MiddleName)
+	resident.LastName = titleCaseName(resident.LastName)
 	resident.ID = id // Keep ID immutable
 	if err := db.Save(&resident).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update resident"})

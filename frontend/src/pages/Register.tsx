@@ -6,6 +6,7 @@ import {
   Upload, Sparkles, ShieldCheck, Trash2, FileCheck, Home, Eye, EyeOff
 } from 'lucide-react';
 import { api, callGroqAI } from '../services/api';
+import { capitalizeName } from '../utils/formatName';
 import { CaptchaModal } from '../components/CaptchaModal';
 import { GoogleAuthModal } from '../components/GoogleAuthModal';
 
@@ -255,7 +256,9 @@ export const Register: React.FC = () => {
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const t = e.target as HTMLInputElement;
-    setFormData({ ...formData, [t.name]: t.type === 'checkbox' ? t.checked : t.value });
+    const isNameField = t.name === 'first_name' || t.name === 'middle_name' || t.name === 'last_name';
+    const nextVal = t.type === 'checkbox' ? t.checked : (isNameField ? capitalizeName(t.value) : t.value);
+    setFormData({ ...formData, [t.name]: nextVal });
   };
 
   const inputCls = 'w-full bg-slate-50/90 dark:bg-slate-950/90 border border-slate-200 dark:border-slate-800 rounded-2xl pl-10 pr-3 py-3 text-xs font-medium focus:outline-none focus:border-gov-blue-500 focus:ring-2 focus:ring-gov-blue-500/20 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600 transition-all';

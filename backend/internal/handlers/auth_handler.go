@@ -345,7 +345,7 @@ func (h *AuthHandler) Register(c *gin.Context) {
 			updates["address"] = strings.TrimSpace(req.Address)
 		}
 		if strings.TrimSpace(dupResident.MiddleName) == "" && strings.TrimSpace(req.MiddleName) != "" {
-			updates["middle_name"] = strings.TrimSpace(req.MiddleName)
+			updates["middle_name"] = titleCaseName(req.MiddleName)
 		}
 		if strings.TrimSpace(dupResident.Suffix) == "" && strings.TrimSpace(req.Suffix) != "" {
 			updates["suffix"] = strings.TrimSpace(req.Suffix)
@@ -373,9 +373,9 @@ func (h *AuthHandler) Register(c *gin.Context) {
 		resID = uuid.New()
 		resident := models.Resident{
 			Base:            models.Base{ID: resID},
-			FirstName:       strings.TrimSpace(req.FirstName),
-			MiddleName:      strings.TrimSpace(req.MiddleName),
-			LastName:        strings.TrimSpace(req.LastName),
+			FirstName:       titleCaseName(req.FirstName),
+			MiddleName:      titleCaseName(req.MiddleName),
+			LastName:        titleCaseName(req.LastName),
 			Suffix:          strings.TrimSpace(req.Suffix),
 			Birthdate:       bdate,
 			Gender:          req.Gender,

@@ -120,9 +120,9 @@ func syncHouseholdMembers(tx *gorm.DB, household *models.Household, payload *hou
 				}
 				newHead := models.Resident{
 					Base:               models.Base{ID: newHeadID},
-					FirstName:          headFirst,
-					MiddleName:         strings.TrimSpace(payload.HeadMiddleName),
-					LastName:           headLast,
+					FirstName:          titleCaseName(headFirst),
+					MiddleName:         titleCaseName(payload.HeadMiddleName),
+					LastName:           titleCaseName(headLast),
 					Birthdate:          parseFlexibleDate(payload.HeadBirthdate),
 					Gender:             gender,
 					CivilStatus:        civilStatus,
@@ -207,9 +207,9 @@ func syncHouseholdMembers(tx *gorm.DB, household *models.Household, payload *hou
 		}
 		newRes := models.Resident{
 			Base:               models.Base{ID: newMemberID},
-			FirstName:          firstName,
-			MiddleName:         middleName,
-			LastName:           lastName,
+			FirstName:          titleCaseName(firstName),
+			MiddleName:         titleCaseName(middleName),
+			LastName:           titleCaseName(lastName),
 			Birthdate:          parseFlexibleDate(m.Birthdate),
 			Gender:             gender,
 			CivilStatus:        civilStatus,

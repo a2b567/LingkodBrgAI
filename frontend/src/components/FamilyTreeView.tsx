@@ -1,6 +1,7 @@
 import React from 'react';
 import { Home, Users, Crown, Heart, MapPin, ShieldCheck, UserCheck, GitBranch } from 'lucide-react';
 import type { Household, Resident } from '../types';
+import { capitalizeName } from '../utils/formatName';
 
 interface FamilyTreeViewProps {
   household?: Household | null;
@@ -56,7 +57,12 @@ const classifyRole = (relation: string, isHead: boolean): 'head' | 'spouse' | 'c
 };
 
 const formatFullName = (r: Resident): string => {
-  const parts = [r.first_name, r.middle_name ? `${r.middle_name[0]}.` : '', r.last_name, r.suffix || ''].filter(Boolean);
+  const parts = [
+    capitalizeName(r.first_name),
+    r.middle_name ? `${capitalizeName(r.middle_name)[0]}.` : '',
+    capitalizeName(r.last_name),
+    r.suffix || '',
+  ].filter(Boolean);
   return parts.join(' ').trim() || 'Resident';
 };
 

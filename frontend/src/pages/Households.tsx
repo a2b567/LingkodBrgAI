@@ -12,6 +12,7 @@ import { usePrivacyStore } from '../store/privacyStore';
 import { maskAddress } from '../utils/privacy';
 import { HouseholdDetailsModal } from '../components/HouseholdDetailsModal';
 import { FamilyTreeView } from '../components/FamilyTreeView';
+import { capitalizeName } from '../utils/formatName';
 
 
 export const Households: React.FC = () => {
@@ -238,8 +239,10 @@ export const Households: React.FC = () => {
 
   const handleUpdateFamilyMember = (index: number, field: keyof HouseholdMemberInfo, value: string) => {
     const updated = [...form.family_members_list];
-    const next = { ...updated[index], [field]: value };
-    if (field === 'first_name' || field === 'middle_name' || field === 'last_name') {
+    const isNameField = field === 'first_name' || field === 'middle_name' || field === 'last_name';
+    const nextVal = isNameField ? capitalizeName(value) : value;
+    const next = { ...updated[index], [field]: nextVal };
+    if (isNameField) {
       next.full_name = [next.first_name, next.middle_name, next.last_name]
         .map((s) => (s || '').trim())
         .filter(Boolean)
@@ -944,7 +947,7 @@ export const Households: React.FC = () => {
                         required 
                         placeholder="Juan"
                         value={form.head_first_name} 
-                        onChange={(e) => setForm({...form, head_first_name: e.target.value})} 
+                        onChange={(e) => setForm({...form, head_first_name: capitalizeName(e.target.value)})} 
                         className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-xs font-medium focus:outline-none focus:border-gov-blue-500 text-slate-800 dark:text-white" 
                       />
                     </div>
@@ -954,7 +957,7 @@ export const Households: React.FC = () => {
                         type="text" 
                         placeholder="Mercado"
                         value={form.head_middle_name} 
-                        onChange={(e) => setForm({...form, head_middle_name: e.target.value})} 
+                        onChange={(e) => setForm({...form, head_middle_name: capitalizeName(e.target.value)})} 
                         className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-xs font-medium focus:outline-none focus:border-gov-blue-500 text-slate-800 dark:text-white" 
                       />
                     </div>
@@ -965,7 +968,7 @@ export const Households: React.FC = () => {
                         required 
                         placeholder="Dela Cruz"
                         value={form.head_last_name} 
-                        onChange={(e) => setForm({...form, head_last_name: e.target.value})} 
+                        onChange={(e) => setForm({...form, head_last_name: capitalizeName(e.target.value)})} 
                         className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-xs font-medium focus:outline-none focus:border-gov-blue-500 text-slate-800 dark:text-white" 
                       />
                     </div>

@@ -13,6 +13,7 @@ import { api } from '../services/api';
 import type { Household } from '../types';
 import { PageHeader, Card, CardHeader, CardTitle, CardDescription, CardContent, Button, Input, Badge, Modal } from '../components/ui';
 import { FamilyTreeView } from '../components/FamilyTreeView';
+import { capitalizeName } from '../utils/formatName';
 import { playNotificationSound, isNotificationSoundEnabled, setNotificationSoundEnabled } from '../utils/notificationSound';
 
 type ActiveTab = 'profile' | 'notifications' | 'security' | 'portal' | 'kiosk' | 'fees' | 'danger';
@@ -949,21 +950,21 @@ export const Settings: React.FC = () => {
                         <Input
                           label="First Name"
                           value={firstName}
-                          onChange={(e) => setFirstName(e.target.value)}
+                          onChange={(e) => setFirstName(capitalizeName(e.target.value))}
                           isRequired
                           placeholder="Hal. Juan"
                         />
                         <Input
                           label="Middle Name"
                           value={middleName}
-                          onChange={(e) => setMiddleName(e.target.value)}
+                          onChange={(e) => setMiddleName(capitalizeName(e.target.value))}
                           placeholder="Hal. Belen"
                         />
                         <div className="grid grid-cols-2 gap-2">
                           <Input
                             label="Last Name"
                             value={lastName}
-                            onChange={(e) => setLastName(e.target.value)}
+                            onChange={(e) => setLastName(capitalizeName(e.target.value))}
                             isRequired
                             placeholder="Hal. Dela Cruz"
                           />
