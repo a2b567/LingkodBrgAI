@@ -183,6 +183,11 @@ func (h *ResidentHandler) Create(c *gin.Context) {
 		return
 	}
 
+	if resident.HouseholdID != nil && *resident.HouseholdID != uuid.Nil && resident.IsHouseholdHead {
+		_ = db.Model(&models.Household{}).Where("id = ?", *resident.HouseholdID).Update("head_id", resident.ID).Error
+	}
+
+	db.Preload("Household").Preload("Household.Head").Preload("Household.Members").First(&resident, "id = ?", resident.ID)
 	c.JSON(http.StatusCreated, resident)
 }
 
@@ -291,11 +296,24 @@ func (h *ResidentHandler) Update(c *gin.Context) {
 	resident.MiddleName = titleCaseName(resident.MiddleName)
 	resident.LastName = titleCaseName(resident.LastName)
 	resident.ID = id // Keep ID immutable
+	if resident.HouseholdID == nil || *resident.HouseholdID == uuid.Nil {
+		resident.HouseholdID = nil
+		resident.IsHouseholdHead = false
+		resident.RelationshipToHead = ""
+	} else if resident.IsHouseholdHead && strings.TrimSpace(resident.RelationshipToHead) == "" {
+		resident.RelationshipToHead = "Punong Pamilya (Head of Household)"
+	}
+
 	if err := db.Save(&resident).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update resident"})
 		return
 	}
 
+	if resident.HouseholdID != nil && *resident.HouseholdID != uuid.Nil && resident.IsHouseholdHead {
+		_ = db.Model(&models.Household{}).Where("id = ?", *resident.HouseholdID).Update("head_id", resident.ID).Error
+	}
+
+	db.Preload("Household").Preload("Household.Head").Preload("Household.Members").First(&resident, "id = ?", resident.ID)
 	c.JSON(http.StatusOK, resident)
 }
 

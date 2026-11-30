@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { api } from '../services/api';
-import type { Resident } from '../types';
+import type { Resident, Household } from '../types';
 import { usePrivacyStore } from '../store/privacyStore';
 import { maskEmail, maskAddress } from '../utils/privacy';
 import { capitalizeName } from '../utils/formatName';
@@ -16,6 +16,7 @@ import { FamilyTreeView } from '../components/FamilyTreeView';
 export const Residents: React.FC = () => {
   const { isPrivacyMode, isItemRevealed, toggleRevealItem } = usePrivacyStore();
   const [residents, setResidents] = useState<Resident[]>([]);
+  const [households, setHouseholds] = useState<Household[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
@@ -47,6 +48,9 @@ export const Residents: React.FC = () => {
     is_pregnant: false,
     is_senior: false,
     is_pwd: false,
+    household_id: '',
+    is_household_head: false,
+    relationship_to_head: '',
   });
 
   // QR Modal States
@@ -145,6 +149,21 @@ export const Residents: React.FC = () => {
       setIsLoading(false);
     }
   };
+
+  const fetchHouseholdsList = async () => {
+    try {
+      const data = await api.households.list();
+      if (Array.isArray(data)) {
+        setHouseholds(data);
+      }
+    } catch {
+      // Ignore if unavailable
+    }
+  };
+
+  useEffect(() => {
+    fetchHouseholdsList();
+  }, []);
 
   useEffect(() => {
     fetchResidents();
@@ -511,6 +530,9 @@ export const Residents: React.FC = () => {
       is_pregnant: !!res.is_pregnant,
       is_senior: !!res.is_senior,
       is_pwd: !!res.is_pwd,
+      household_id: res.household_id || res.household?.id || '',
+      is_household_head: !!res.is_household_head,
+      relationship_to_head: res.relationship_to_head || (res.is_household_head ? 'Punong Pamilya (Head of Household)' : ''),
     });
     setPhotoUrl(res.profile_photo || '');
     setShowModal(true);
@@ -536,6 +558,9 @@ export const Residents: React.FC = () => {
       is_pregnant: false,
       is_senior: false,
       is_pwd: false,
+      household_id: '',
+      is_household_head: false,
+      relationship_to_head: '',
     });
     setPhotoUrl('');
     setShowModal(true);
@@ -572,10 +597,15 @@ export const Residents: React.FC = () => {
     }
 
     try {
-      const payload = {
+      const payload: any = {
         ...form,
         birthdate: new Date(form.birthdate).toISOString(),
         profile_photo: photoUrl,
+        household_id: form.household_id ? form.household_id : null,
+        is_household_head: form.household_id ? form.is_household_head : false,
+        relationship_to_head: form.household_id
+          ? (form.relationship_to_head || (form.is_household_head ? 'Punong Pamilya (Head of Household)' : 'Miyembro ng Pamilya'))
+          : '',
       };
 
       if (editingId) {
@@ -586,6 +616,7 @@ export const Residents: React.FC = () => {
 
       setShowModal(false);
       fetchResidents();
+      fetchHouseholdsList();
     } catch (err: any) {
       alert(err.response?.data?.error || "Nabigong i-save ang resident profile.");
     } finally {
@@ -1211,6 +1242,154 @@ export const Residents: React.FC = () => {
                     </div>
                   </label>
                 </div>
+              </div>
+
+              {/* SECTION F: Household & Family Tree */}
+              <div className="p-4 bg-slate-50 dark:bg-slate-950/70 rounded-2xl border border-slate-200/70 dark:border-slate-800 space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-200/60 dark:border-slate-800 pb-2">
+                  <span className="text-[10px] font-black text-gov-blue-600 dark:text-gov-blue-400 uppercase tracking-widest flex items-center gap-1.5">
+                    <GitBranch size={13} />
+                    F. HOUSEHOLD AT FAMILY TREE (SAMBAHAYAN)
+                  </span>
+                  <span className="text-[9px] text-slate-400 font-semibold">I-edit ang household at relasyon sa pamilya</span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase block">
+                      Household Number / Sambahayan
+                    </label>
+                    <select
+                      value={form.household_id}
+                      onChange={(e) => {
+                        const hhId = e.target.value;
+                        setForm({
+                          ...form,
+                          household_id: hhId,
+                          is_household_head: hhId ? form.is_household_head : false,
+                          relationship_to_head: hhId
+                            ? (form.relationship_to_head || 'Anak (Son / Daughter)')
+                            : '',
+                        });
+                      }}
+                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-gov-blue-500 transition-colors font-medium text-slate-900 dark:text-white"
+                    >
+                      <option value="">-- Walang Household (Unassigned) --</option>
+                      {households.map((hh) => {
+                        const headLabel = hh.head
+                          ? `${capitalizeName(hh.head.first_name)} ${capitalizeName(hh.head.last_name)}`
+                          : (hh.head_first_name || hh.head_last_name
+                            ? `${capitalizeName(hh.head_first_name)} ${capitalizeName(hh.head_last_name)}`
+                            : 'No Head');
+                        return (
+                          <option key={hh.id} value={hh.id}>
+                            {hh.household_number} • {headLabel}{hh.purok ? ` (${hh.purok})` : ''}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase block">
+                      Relasyon sa Punong Pamilya (Family Tree Role)
+                    </label>
+                    <select
+                      value={form.relationship_to_head}
+                      disabled={!form.household_id}
+                      onChange={(e) => {
+                        const rel = e.target.value;
+                        const isHead = rel.toLowerCase().includes('punong pamilya') || rel.toLowerCase().includes('head');
+                        setForm({
+                          ...form,
+                          relationship_to_head: rel,
+                          is_household_head: isHead,
+                        });
+                      }}
+                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-gov-blue-500 transition-colors font-medium text-slate-900 dark:text-white disabled:opacity-50"
+                    >
+                      <option value="">-- Piliin ang Relasyon --</option>
+                      <option value="Punong Pamilya (Head of Household)">Punong Pamilya (Head of Household)</option>
+                      <option value="Asawa (Spouse)">Asawa (Spouse)</option>
+                      <option value="Anak (Son / Daughter)">Anak (Son / Daughter)</option>
+                      <option value="Magulang (Parent)">Magulang (Parent)</option>
+                      <option value="Kapatid (Sibling)">Kapatid (Sibling)</option>
+                      <option value="Apo (Grandchild)">Apo (Grandchild)</option>
+                      <option value="Kamag-anak (Relative)">Kamag-anak (Relative)</option>
+                      <option value="Kasambahay / Helper">Kasambahay / Helper</option>
+                    </select>
+                  </div>
+                </div>
+
+                {form.household_id && (
+                  <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.is_household_head}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setForm({
+                          ...form,
+                          is_household_head: checked,
+                          relationship_to_head: checked
+                            ? 'Punong Pamilya (Head of Household)'
+                            : (form.relationship_to_head.includes('Punong Pamilya') ? 'Asawa (Spouse)' : form.relationship_to_head),
+                        });
+                      }}
+                      className="h-4 w-4 rounded border-slate-300 text-gov-blue-600 focus:ring-gov-blue-500"
+                    />
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                      Itakda bilang Punong Pamilya (Head of Household)
+                    </span>
+                  </label>
+                )}
+
+                {/* Live Family Tree Preview for the selected household */}
+                {(() => {
+                  const selectedHh = households.find((hh) => hh.id === form.household_id);
+                  if (!selectedHh) return null;
+                  const currentId = editingId || 'draft-resident';
+                  const draftMember: Resident = {
+                    id: currentId,
+                    first_name: form.first_name || 'Resident',
+                    middle_name: form.middle_name,
+                    last_name: form.last_name || '',
+                    suffix: form.suffix,
+                    birthdate: form.birthdate,
+                    gender: form.gender,
+                    civil_status: form.civil_status,
+                    occupation: form.occupation,
+                    address: form.address,
+                    citizenship: form.citizenship,
+                    residency_status: form.residency_status,
+                    voter_status: form.voter_status,
+                    household_id: selectedHh.id,
+                    is_household_head: form.is_household_head,
+                    relationship_to_head: form.relationship_to_head || (form.is_household_head ? 'Punong Pamilya (Head of Household)' : 'Miyembro ng Pamilya'),
+                    qr_id: '',
+                    created_at: '',
+                    updated_at: '',
+                  };
+                  const mergedMembers = [
+                    ...(selectedHh.members || []).filter((m) => m.id !== currentId),
+                    draftMember,
+                  ];
+                  const previewHh: Household = {
+                    ...selectedHh,
+                    head_id: form.is_household_head ? currentId : selectedHh.head_id,
+                    head: form.is_household_head ? draftMember : selectedHh.head,
+                    members: mergedMembers,
+                  };
+                  return (
+                    <div className="pt-1">
+                      <FamilyTreeView
+                        household={previewHh}
+                        currentResidentId={currentId}
+                        compact
+                      />
+                    </div>
+                  );
+                })()}
               </div>
 
               <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-3">
