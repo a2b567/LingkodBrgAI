@@ -280,6 +280,12 @@ export const Settings: React.FC = () => {
       desc: 'Official Barangay Sta. Cruz Hall & Health Center, Bay, Laguna',
     },
     {
+      name: 'Sta. Cruz Elementary School',
+      url: '/stacruz-elem-school.jpg',
+      preview: '/stacruz-elem-school.jpg',
+      desc: 'Sta. Cruz Elementary School, Bay, Laguna community landmark',
+    },
+    {
       name: 'High-Tech Digital Governance Mesh',
       url: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1600&q=80',
       preview: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=400&q=80',
