@@ -1,9 +1,24 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { AlertOctagon, Plus, Cpu, Sparkles, Calendar, Scale, Search, ShieldAlert, CheckCircle2, Clock, X, Eye, EyeOff, FileText, Upload, Download, AlertCircle, Loader2 } from 'lucide-react';
+import { AlertOctagon, Plus, Cpu, Sparkles, Calendar, Scale, Search, ShieldAlert, CheckCircle2, Clock, X, Eye, EyeOff, FileText, Upload, Download, AlertCircle, Loader2, Trash2, UserPlus } from 'lucide-react';
 import { api } from '../services/api';
 import type { Blotter } from '../types';
 import { usePrivacyStore } from '../store/privacyStore';
 import { maskName } from '../utils/privacy';
+import { capitalizeName } from '../utils/formatName';
+
+interface PartyName {
+  first_name: string;
+  middle_name: string;
+  last_name: string;
+}
+
+const emptyParty = (): PartyName => ({ first_name: '', middle_name: '', last_name: '' });
+
+const formatPartyList = (list: PartyName[]): string =>
+  list
+    .map((p) => [p.first_name, p.middle_name, p.last_name].map((s) => capitalizeName(s).trim()).filter(Boolean).join(' '))
+    .filter(Boolean)
+    .join(', ');
 
 const formatHearingSchedule = (sched: any): string => {
   if (!sched) return '';
@@ -75,9 +90,9 @@ export const BlotterPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
-  // Form states
-  const [complainant, setComplainant] = useState('');
-  const [respondent, setRespondent] = useState('');
+  // Form states (supports multiple Complainants & Respondents with First, Middle, Last Name)
+  const [complainants, setComplainants] = useState<PartyName[]>([emptyParty()]);
+  const [respondents, setRespondents] = useState<PartyName[]>([emptyParty()]);
   const [details, setDetails] = useState('');
   const [incidentDate, setIncidentDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [incidentTime, setIncidentTime] = useState(() => {
@@ -120,13 +135,20 @@ export const BlotterPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const formattedComplainant = formatPartyList(complainants);
+    const formattedRespondent = formatPartyList(respondents);
+    if (!formattedComplainant || !formattedRespondent) {
+      alert('Please enter at least one Complainant and one Respondent (First and Last Name).');
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
       const incidentIso = convertToISODateTime(incidentDate, incidentTime);
       await api.blotters.create({
-        complainant,
-        respondent,
+        complainant: formattedComplainant,
+        respondent: formattedRespondent,
         details,
         incident_date: incidentIso,
         status: 'Pending',
@@ -134,8 +156,8 @@ export const BlotterPage: React.FC = () => {
       });
 
       setIsModalOpen(false);
-      setComplainant('');
-      setRespondent('');
+      setComplainants([emptyParty()]);
+      setRespondents([emptyParty()]);
       setDetails('');
       setIncidentDate(new Date().toISOString().split('T')[0]);
       setIncidentTime(() => {
@@ -572,44 +594,183 @@ export const BlotterPage: React.FC = () => {
       {/* 4. Incident Form Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-md w-full shadow-2xl p-6 relative overflow-hidden animate-scale-up">
-            <div className="flex items-center justify-between mb-4 border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl relative overflow-hidden animate-scale-up">
+            <div className="flex items-center justify-between px-6 pt-5 pb-3 border-b border-slate-200 dark:border-slate-800 shrink-0">
               <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-widest flex items-center gap-2">
                 <AlertOctagon className="text-rose-600 dark:text-rose-400" size={18} />
                 Log Blotter Case File
               </h3>
               <button
+                type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1"
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 cursor-pointer"
               >
                 <X size={16} />
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 block mb-1">Complainant (Accuser)</label>
-                  <input
-                    type="text"
-                    value={complainant}
-                    onChange={(e) => setComplainant(e.target.value)}
-                    required
-                    placeholder="Full name of complainant..."
-                    className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:border-gov-blue-500 text-slate-900 dark:text-white"
-                  />
+            <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-5 flex-1">
+              {/* Complainants (Accusers) - Multiple supported with First, Middle, Last Name */}
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-[10px] font-black uppercase tracking-wider text-gov-blue-600 dark:text-gov-blue-400">
+                    Complainant / Accuser ({complainants.length})
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setComplainants((prev) => [...prev, emptyParty()])}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gov-blue-600 hover:bg-gov-blue-700 text-white text-[10px] font-bold transition-colors cursor-pointer"
+                  >
+                    <UserPlus size={12} />
+                    Add Complainant
+                  </button>
                 </div>
 
-                <div>
-                  <label className="text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 block mb-1">Respondent (Accused)</label>
-                  <input
-                    type="text"
-                    value={respondent}
-                    onChange={(e) => setRespondent(e.target.value)}
-                    required
-                    placeholder="Full name of respondent..."
-                    className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:border-gov-blue-500 text-slate-900 dark:text-white"
-                  />
+                <div className="space-y-2.5">
+                  {complainants.map((cItem, idx) => (
+                    <div key={idx} className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">
+                          Complainant #{idx + 1}
+                        </span>
+                        {complainants.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => setComplainants((prev) => prev.filter((_, i) => i !== idx))}
+                            className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-500 hover:text-rose-600 cursor-pointer"
+                          >
+                            <Trash2 size={11} />
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div>
+                          <label className="text-[9px] font-bold uppercase text-slate-500 dark:text-slate-400 block mb-1">First Name *</label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="Juan"
+                            value={cItem.first_name}
+                            onChange={(e) => {
+                              const val = capitalizeName(e.target.value);
+                              setComplainants((prev) => prev.map((p, i) => i === idx ? { ...p, first_name: val } : p));
+                            }}
+                            className="w-full p-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:border-gov-blue-500 text-slate-900 dark:text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[9px] font-bold uppercase text-slate-500 dark:text-slate-400 block mb-1">Middle Name</label>
+                          <input
+                            type="text"
+                            placeholder="Santos"
+                            value={cItem.middle_name}
+                            onChange={(e) => {
+                              const val = capitalizeName(e.target.value);
+                              setComplainants((prev) => prev.map((p, i) => i === idx ? { ...p, middle_name: val } : p));
+                            }}
+                            className="w-full p-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:border-gov-blue-500 text-slate-900 dark:text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[9px] font-bold uppercase text-slate-500 dark:text-slate-400 block mb-1">Last Name *</label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="Dela Cruz"
+                            value={cItem.last_name}
+                            onChange={(e) => {
+                              const val = capitalizeName(e.target.value);
+                              setComplainants((prev) => prev.map((p, i) => i === idx ? { ...p, last_name: val } : p));
+                            }}
+                            className="w-full p-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:border-gov-blue-500 text-slate-900 dark:text-white"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Respondents (Accused) - Multiple supported with First, Middle, Last Name */}
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-[10px] font-black uppercase tracking-wider text-rose-600 dark:text-rose-400">
+                    Respondent / Accused ({respondents.length})
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setRespondents((prev) => [...prev, emptyParty()])}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold transition-colors cursor-pointer"
+                  >
+                    <UserPlus size={12} />
+                    Add Respondent
+                  </button>
+                </div>
+
+                <div className="space-y-2.5">
+                  {respondents.map((rItem, idx) => (
+                    <div key={idx} className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">
+                          Respondent #{idx + 1}
+                        </span>
+                        {respondents.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => setRespondents((prev) => prev.filter((_, i) => i !== idx))}
+                            className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-500 hover:text-rose-600 cursor-pointer"
+                          >
+                            <Trash2 size={11} />
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div>
+                          <label className="text-[9px] font-bold uppercase text-slate-500 dark:text-slate-400 block mb-1">First Name *</label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="Pedro"
+                            value={rItem.first_name}
+                            onChange={(e) => {
+                              const val = capitalizeName(e.target.value);
+                              setRespondents((prev) => prev.map((p, i) => i === idx ? { ...p, first_name: val } : p));
+                            }}
+                            className="w-full p-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:border-gov-blue-500 text-slate-900 dark:text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[9px] font-bold uppercase text-slate-500 dark:text-slate-400 block mb-1">Middle Name</label>
+                          <input
+                            type="text"
+                            placeholder="Reyes"
+                            value={rItem.middle_name}
+                            onChange={(e) => {
+                              const val = capitalizeName(e.target.value);
+                              setRespondents((prev) => prev.map((p, i) => i === idx ? { ...p, middle_name: val } : p));
+                            }}
+                            className="w-full p-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:border-gov-blue-500 text-slate-900 dark:text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[9px] font-bold uppercase text-slate-500 dark:text-slate-400 block mb-1">Last Name *</label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="Penduko"
+                            value={rItem.last_name}
+                            onChange={(e) => {
+                              const val = capitalizeName(e.target.value);
+                              setRespondents((prev) => prev.map((p, i) => i === idx ? { ...p, last_name: val } : p));
+                            }}
+                            className="w-full p-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:border-gov-blue-500 text-slate-900 dark:text-white"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
 
