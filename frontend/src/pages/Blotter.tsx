@@ -52,31 +52,46 @@ const formatHearingSchedule = (sched: any): string => {
   return String(sched);
 };
 
+const getCurrentTime12h = () => {
+  const d = new Date();
+  const hrs24 = d.getHours();
+  const period: 'AM' | 'PM' = hrs24 >= 12 ? 'PM' : 'AM';
+  const hrs12 = hrs24 % 12 === 0 ? 12 : hrs24 % 12;
+  return {
+    hour: String(hrs12).padStart(2, '0'),
+    minute: String(d.getMinutes()).padStart(2, '0'),
+    period,
+  };
+};
+
 const convertToISODateTime = (dateStr: string, timeStr: string): string => {
   try {
-    if (!timeStr) return `${dateStr}T09:00:00Z`;
-    const clean = timeStr.trim().toLowerCase();
+    const [y, mo, da] = dateStr.split('-').map(Number);
+    if (!y || !mo || !da) return new Date().toISOString();
 
-    const isPM = clean.includes('pm');
-    const isAM = clean.includes('am');
-    const numOnly = clean.replace(/[^\d:]/g, '');
+    let h = 9;
+    let m = 0;
+    if (timeStr) {
+      const clean = timeStr.trim().toLowerCase();
+      const isPM = clean.includes('pm');
+      const isAM = clean.includes('am');
+      const numOnly = clean.replace(/[^\d:]/g, '');
 
-    if (numOnly.includes(':')) {
-      const [hStr, mStr] = numOnly.split(':');
-      let h = parseInt(hStr, 10) || 9;
-      const m = parseInt(mStr, 10) || 0;
+      if (numOnly.includes(':')) {
+        const [hStr, mStr] = numOnly.split(':');
+        h = parseInt(hStr, 10) || 9;
+        m = parseInt(mStr, 10) || 0;
+      } else if (numOnly) {
+        h = parseInt(numOnly, 10) || 9;
+      }
+
       if (isPM && h < 12) h += 12;
       if (isAM && h === 12) h = 0;
-      return `${dateStr}T${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:00Z`;
-    } else if (numOnly) {
-      let h = parseInt(numOnly, 10) || 9;
-      if (isPM && h < 12) h += 12;
-      if (isAM && h === 12) h = 0;
-      return `${dateStr}T${h.toString().padStart(2, '0')}:00:00Z`;
     }
-    return `${dateStr}T09:00:00Z`;
+
+    return new Date(y, mo - 1, da, h, m, 0).toISOString();
   } catch {
-    return `${dateStr}T09:00:00Z`;
+    return new Date().toISOString();
   }
 };
 
@@ -95,10 +110,9 @@ export const BlotterPage: React.FC = () => {
   const [respondents, setRespondents] = useState<PartyName[]>([emptyParty()]);
   const [details, setDetails] = useState('');
   const [incidentDate, setIncidentDate] = useState(() => new Date().toISOString().split('T')[0]);
-  const [incidentTime, setIncidentTime] = useState(() => {
-    const d = new Date();
-    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  });
+  const [incidentHour, setIncidentHour] = useState(() => getCurrentTime12h().hour);
+  const [incidentMinute, setIncidentMinute] = useState(() => getCurrentTime12h().minute);
+  const [incidentPeriod, setIncidentPeriod] = useState<'AM' | 'PM'>(() => getCurrentTime12h().period);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Hearing modal state
@@ -145,7 +159,8 @@ export const BlotterPage: React.FC = () => {
     setIsSubmitting(true);
 
     try {
-      const incidentIso = convertToISODateTime(incidentDate, incidentTime);
+      const formattedTime = `${incidentHour}:${incidentMinute} ${incidentPeriod}`;
+      const incidentIso = convertToISODateTime(incidentDate, formattedTime);
       await api.blotters.create({
         complainant: formattedComplainant,
         respondent: formattedRespondent,
@@ -160,10 +175,10 @@ export const BlotterPage: React.FC = () => {
       setRespondents([emptyParty()]);
       setDetails('');
       setIncidentDate(new Date().toISOString().split('T')[0]);
-      setIncidentTime(() => {
-        const d = new Date();
-        return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-      });
+      const now12 = getCurrentTime12h();
+      setIncidentHour(now12.hour);
+      setIncidentMinute(now12.minute);
+      setIncidentPeriod(now12.period);
       fetchCases();
     } catch (err: any) {
       alert(err.response?.data?.error || "Failed to log case");
@@ -493,7 +508,7 @@ export const BlotterPage: React.FC = () => {
                             {displayComplainant} <span className="text-slate-500 dark:text-slate-400 font-semibold text-xs">VS</span> {displayRespondent}
                           </h4>
                           <span className="text-[11px] text-slate-600 dark:text-slate-400 font-medium block">
-                            Incident Date: {new Date(c.incident_date).toLocaleDateString()} • Filed: {new Date(c.filing_date).toLocaleDateString()}
+                            Incident: {new Date(c.incident_date).toLocaleDateString()} at {new Date(c.incident_date).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })} • Filed: {new Date(c.filing_date).toLocaleDateString()}
                           </span>
                         </div>
                         <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${c.status === 'Settled'
@@ -774,7 +789,7 @@ export const BlotterPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 block mb-1">Incident Date</label>
                   <input
@@ -787,16 +802,56 @@ export const BlotterPage: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 block mb-1">Incident Time</label>
-                  <input
-                    type="text"
-                    value={incidentTime}
-                    onChange={(e) => setIncidentTime(e.target.value)}
-                    placeholder="Halimbawa: 2:30 PM, 14:30"
-                    required
-                    title="Incident Time"
-                    className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:border-gov-blue-500 text-slate-900 dark:text-white"
-                  />
+                  <label className="text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 block mb-1">
+                    Incident Time (AM / PM)
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      value={incidentHour}
+                      onChange={(e) => setIncidentHour(e.target.value)}
+                      title="Hour"
+                      className="flex-1 p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold focus:outline-none focus:border-gov-blue-500 text-slate-900 dark:text-white"
+                    >
+                      {Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0')).map((h) => (
+                        <option key={h} value={h}>{h}</option>
+                      ))}
+                    </select>
+                    <span className="text-xs font-black text-slate-400">:</span>
+                    <select
+                      value={incidentMinute}
+                      onChange={(e) => setIncidentMinute(e.target.value)}
+                      title="Minute"
+                      className="flex-1 p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold focus:outline-none focus:border-gov-blue-500 text-slate-900 dark:text-white"
+                    >
+                      {Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0')).map((m) => (
+                        <option key={m} value={m}>{m}</option>
+                      ))}
+                    </select>
+                    <div className="flex rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setIncidentPeriod('AM')}
+                        className={`px-3 py-2.5 text-xs font-black transition-colors cursor-pointer ${
+                          incidentPeriod === 'AM'
+                            ? 'bg-gov-blue-600 text-white'
+                            : 'bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        AM
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIncidentPeriod('PM')}
+                        className={`px-3 py-2.5 text-xs font-black transition-colors cursor-pointer ${
+                          incidentPeriod === 'PM'
+                            ? 'bg-gov-blue-600 text-white'
+                            : 'bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        PM
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
 
