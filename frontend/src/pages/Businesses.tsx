@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Briefcase, Plus, Search, Building2, CheckCircle2, Clock, AlertTriangle, Sparkles, X } from 'lucide-react';
+import { Briefcase, Plus, Search, Building2, CheckCircle2, Clock, AlertTriangle, Sparkles, X, Trash2 } from 'lucide-react';
 import { api } from '../services/api';
 import type { Business, Resident } from '../types';
 
@@ -95,6 +95,19 @@ export const Businesses: React.FC = () => {
       fetchBusinesses();
     } catch (err: any) {
       alert(err.response?.data?.error || "Permit status update failed");
+    }
+  };
+
+  const handleDeleteBusiness = async (id: string, name: string) => {
+    if (!window.confirm(`Are you sure you want to permanently delete "${name}"? This action cannot be undone.`)) {
+      return;
+    }
+    try {
+      await api.businesses.delete(id);
+      setBusinesses((prev) => prev.filter((b) => b.id !== id));
+      fetchBusinesses();
+    } catch (err: any) {
+      alert(err.response?.data?.error || "Failed to delete business permit");
     }
   };
 
@@ -347,6 +360,14 @@ export const Businesses: React.FC = () => {
                             Activate
                           </button>
                         )}
+                        <button
+                          onClick={() => handleDeleteBusiness(b.id, b.business_name)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60 rounded-xl text-[10px] font-bold cursor-pointer transition-colors"
+                          title="Delete business permit record"
+                        >
+                          <Trash2 size={11} />
+                          Delete
+                        </button>
                       </div>
                     </td>
                   </tr>
