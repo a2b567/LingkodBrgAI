@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"backend/internal/config"
@@ -14,6 +15,22 @@ import (
 )
 
 type HouseholdHandler struct{}
+
+var householdSchemaOnce sync.Once
+
+// ensureHouseholdColumns ensures all RBI housing/socio-economic columns exist on the households table.
+func ensureHouseholdColumns(db *gorm.DB) {
+	if db == nil {
+		return
+	}
+	householdSchemaOnce.Do(func() {
+		if !db.Migrator().HasColumn(&models.Household{}, "housing_tenure") ||
+			!db.Migrator().HasColumn(&models.Household{}, "is_4ps_member") ||
+			!db.Migrator().HasColumn(&models.Household{}, "head_birthplace") {
+			_ = db.AutoMigrate(&models.Household{})
+		}
+	})
+}
 
 type familyMemberInput struct {
 	ID          string `json:"id"`
@@ -29,21 +46,68 @@ type familyMemberInput struct {
 }
 
 type householdPayload struct {
-	HouseholdNumber   string              `json:"household_number"`
-	HeadID            *uuid.UUID          `json:"head_id,omitempty"`
-	PovertyLevel      string              `json:"poverty_level"`
-	Purok             string              `json:"purok"`
-	Address           string              `json:"address"`
-	HeadFirstName     string              `json:"head_first_name"`
-	HeadMiddleName    string              `json:"head_middle_name"`
-	HeadLastName      string              `json:"head_last_name"`
-	HeadBirthdate     string              `json:"head_birthdate"`
-	HeadGender        string              `json:"head_gender"`
-	HeadCivilStatus   string              `json:"head_civil_status"`
-	HeadOccupation    string              `json:"head_occupation"`
-	ContactNumber     string              `json:"contact_number"`
-	EmailAddress      string              `json:"email_address"`
-	FamilyMembersList []familyMemberInput `json:"family_members_list"`
+	HouseholdNumber    string              `json:"household_number"`
+	HeadID             *uuid.UUID          `json:"head_id,omitempty"`
+	PovertyLevel       string              `json:"poverty_level"`
+	Purok              string              `json:"purok"`
+	Address            string              `json:"address"`
+	HeadFirstName      string              `json:"head_first_name"`
+	HeadMiddleName     string              `json:"head_middle_name"`
+	HeadLastName       string              `json:"head_last_name"`
+	HeadBirthdate      string              `json:"head_birthdate"`
+	HeadBirthplace     string              `json:"head_birthplace"`
+	HeadGender         string              `json:"head_gender"`
+	HeadCivilStatus    string              `json:"head_civil_status"`
+	HeadReligion       string              `json:"head_religion"`
+	HeadEducation      string              `json:"head_education"`
+	HeadOccupation     string              `json:"head_occupation"`
+	HeadMonthlyIncome  string              `json:"head_monthly_income"`
+	HousingTenure      string              `json:"housing_tenure"`
+	HouseMaterials     string              `json:"house_materials"`
+	NumberOfRooms      string              `json:"number_of_rooms"`
+	WaterSource        string              `json:"water_source"`
+	PowerSource        string              `json:"power_source"`
+	ToiletType         string              `json:"toilet_type"`
+	WasteDisposal      string              `json:"waste_disposal"`
+	TotalFamilyIncome  string              `json:"total_family_income"`
+	OtherIncomeSources string              `json:"other_income_sources"`
+	Is4PsMember        bool                `json:"is_4ps_member"`
+	SpecialCategories  string              `json:"special_categories"`
+	PhilHealthCoverage string              `json:"philhealth_coverage"`
+	ContactNumber      string              `json:"contact_number"`
+	EmailAddress       string              `json:"email_address"`
+	FamilyMembersList  []familyMemberInput `json:"family_members_list"`
+}
+
+func applyHouseholdProfileFields(household *models.Household, payload *householdPayload) {
+	household.HeadFirstName = titleCaseName(payload.HeadFirstName)
+	household.HeadMiddleName = titleCaseName(payload.HeadMiddleName)
+	household.HeadLastName = titleCaseName(payload.HeadLastName)
+	household.HeadBirthdate = strings.TrimSpace(payload.HeadBirthdate)
+	household.HeadBirthplace = strings.TrimSpace(payload.HeadBirthplace)
+	household.HeadGender = strings.TrimSpace(payload.HeadGender)
+	household.HeadCivilStatus = strings.TrimSpace(payload.HeadCivilStatus)
+	household.HeadReligion = strings.TrimSpace(payload.HeadReligion)
+	household.HeadEducation = strings.TrimSpace(payload.HeadEducation)
+	household.HeadOccupation = strings.TrimSpace(payload.HeadOccupation)
+	household.HeadMonthlyIncome = strings.TrimSpace(payload.HeadMonthlyIncome)
+
+	household.HousingTenure = strings.TrimSpace(payload.HousingTenure)
+	household.HouseMaterials = strings.TrimSpace(payload.HouseMaterials)
+	household.NumberOfRooms = strings.TrimSpace(payload.NumberOfRooms)
+	household.WaterSource = strings.TrimSpace(payload.WaterSource)
+	household.PowerSource = strings.TrimSpace(payload.PowerSource)
+	household.ToiletType = strings.TrimSpace(payload.ToiletType)
+	household.WasteDisposal = strings.TrimSpace(payload.WasteDisposal)
+
+	household.TotalFamilyIncome = strings.TrimSpace(payload.TotalFamilyIncome)
+	household.OtherIncomeSources = strings.TrimSpace(payload.OtherIncomeSources)
+	household.Is4PsMember = payload.Is4PsMember
+	household.SpecialCategories = strings.TrimSpace(payload.SpecialCategories)
+	household.PhilHealthCoverage = strings.TrimSpace(payload.PhilHealthCoverage)
+
+	household.ContactNumber = strings.TrimSpace(payload.ContactNumber)
+	household.EmailAddress = strings.TrimSpace(payload.EmailAddress)
 }
 
 func parseFlexibleDate(val string) time.Time {
@@ -229,6 +293,7 @@ func syncHouseholdMembers(tx *gorm.DB, household *models.Household, payload *hou
 
 func (h *HouseholdHandler) List(c *gin.Context) {
 	db := config.DB
+	ensureHouseholdColumns(db)
 	var households []models.Household
 
 	poverty := c.Query("poverty_level")
@@ -260,6 +325,7 @@ func (h *HouseholdHandler) Get(c *gin.Context) {
 	}
 
 	db := config.DB
+	ensureHouseholdColumns(db)
 	var household models.Household
 	if err := db.Preload("Head").Preload("Members").First(&household, "id = ?", id).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Household not found"})
@@ -277,6 +343,7 @@ func (h *HouseholdHandler) Create(c *gin.Context) {
 	}
 
 	db := config.DB
+	ensureHouseholdColumns(db)
 	household := models.Household{
 		Base:            models.Base{ID: uuid.New()},
 		HouseholdNumber: strings.TrimSpace(payload.HouseholdNumber),
@@ -291,6 +358,7 @@ func (h *HouseholdHandler) Create(c *gin.Context) {
 	if household.Address == "" {
 		household.Address = "Barangay Santa Cruz, Bay, Laguna"
 	}
+	applyHouseholdProfileFields(&household, &payload)
 
 	tx := db.Begin()
 	if err := tx.Create(&household).Error; err != nil {
@@ -327,6 +395,7 @@ func (h *HouseholdHandler) Update(c *gin.Context) {
 	}
 
 	db := config.DB
+	ensureHouseholdColumns(db)
 	var household models.Household
 	if err := db.First(&household, "id = ?", id).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Household not found"})
@@ -354,6 +423,7 @@ func (h *HouseholdHandler) Update(c *gin.Context) {
 	if strings.TrimSpace(payload.Address) != "" {
 		household.Address = strings.TrimSpace(payload.Address)
 	}
+	applyHouseholdProfileFields(&household, &payload)
 
 	tx := db.Begin()
 	if err := tx.Save(&household).Error; err != nil {

@@ -83,6 +83,39 @@ type Household struct {
 	Purok           string     `json:"purok"`
 	Address         string     `gorm:"not null" json:"address"`
 	Members         []Resident `gorm:"foreignKey:HouseholdID;constraint:false" json:"members,omitempty"`
+
+	// Tab 1: Household Head Profiling Details
+	HeadFirstName     string `json:"head_first_name"`
+	HeadMiddleName    string `json:"head_middle_name"`
+	HeadLastName      string `json:"head_last_name"`
+	HeadBirthdate     string `json:"head_birthdate"`
+	HeadBirthplace    string `json:"head_birthplace"`
+	HeadGender        string `json:"head_gender"`
+	HeadCivilStatus   string `json:"head_civil_status"`
+	HeadReligion      string `json:"head_religion"`
+	HeadEducation     string `json:"head_education"`
+	HeadOccupation    string `json:"head_occupation"`
+	HeadMonthlyIncome string `json:"head_monthly_income"`
+
+	// Tab 3: Housing & Property Information
+	HousingTenure  string `json:"housing_tenure"`
+	HouseMaterials string `json:"house_materials"`
+	NumberOfRooms  string `json:"number_of_rooms"`
+	WaterSource    string `json:"water_source"`
+	PowerSource    string `json:"power_source"`
+	ToiletType     string `json:"toilet_type"`
+	WasteDisposal  string `json:"waste_disposal"`
+
+	// Tab 4: Socio-Economic & 4Ps Details
+	TotalFamilyIncome  string `json:"total_family_income"`
+	OtherIncomeSources string `json:"other_income_sources"`
+	Is4PsMember        bool   `gorm:"column:is_4ps_member;default:false" json:"is_4ps_member"`
+	SpecialCategories  string `json:"special_categories"`
+	PhilHealthCoverage string `json:"philhealth_coverage"`
+
+	// Tab 5: Contact Information
+	ContactNumber string `json:"contact_number"`
+	EmailAddress  string `json:"email_address"`
 }
 
 // Certificate & Document requesting/processing
