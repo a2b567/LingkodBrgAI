@@ -15,6 +15,32 @@ import { FamilyTreeView } from '../components/FamilyTreeView';
 import { capitalizeName } from '../utils/formatName';
 
 
+const SANTA_CRUZ_PUROKS = [
+  'Purok 1',
+  'Purok 2',
+  'Purok 3',
+  'Purok 4',
+  'Purok 5',
+  'Purok 6',
+  'Purok 7',
+  'Sitio Calo',
+  'Sitio Luyong',
+  'Sitio Ilaya',
+  'Sitio Ibaba',
+  'F.T. San Luis Avenue',
+];
+
+const resolveHouseholdPurok = (h: Household): string => {
+  if (h.purok && h.purok.trim()) return h.purok.trim();
+  const addr = (h.address || '').toLowerCase();
+  for (const p of SANTA_CRUZ_PUROKS) {
+    if (addr.includes(p.toLowerCase())) return p;
+  }
+  const match = (h.address || '').match(/\b(Purok\s*\d+|Sitio\s+[A-Za-z]+)\b/i);
+  if (match) return match[1];
+  return 'Unassigned Purok';
+};
+
 export const Households: React.FC = () => {
   const { isPrivacyMode, isItemRevealed, toggleRevealItem } = usePrivacyStore();
   const [households, setHouseholds] = useState<Household[]>([]);
@@ -22,6 +48,7 @@ export const Households: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [poverty, setPoverty] = useState('');
+  const [purokFilter, setPurokFilter] = useState('');
 
   // Modals state
   const [showModal, setShowModal] = useState(false);
@@ -630,19 +657,107 @@ export const Households: React.FC = () => {
         ))}
       </div>
 
+      {/* ── Purok / Sitio Overview & Quick Filter Pills ── */}
+      {(() => {
+        const purokCounts: Record<string, number> = {};
+        households.forEach((h) => {
+          const p = resolveHouseholdPurok(h);
+          purokCounts[p] = (purokCounts[p] || 0) + 1;
+        });
+        const allZones = Array.from(new Set([...SANTA_CRUZ_PUROKS, ...Object.keys(purokCounts)]));
+
+        return (
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-card p-4 space-y-2.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                <MapPin size={13} className="text-teal-600 dark:text-teal-400" />
+                <span>Purok / Sitio Distribution (Barangay Santa Cruz)</span>
+              </div>
+              {purokFilter && (
+                <button
+                  type="button"
+                  onClick={() => setPurokFilter('')}
+                  className="text-[11px] font-bold text-gov-blue-600 dark:text-gov-blue-400 hover:underline cursor-pointer"
+                >
+                  Clear Purok Filter ({purokFilter})
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => setPurokFilter('')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold border transition-all cursor-pointer ${
+                  purokFilter === ''
+                    ? 'bg-gov-blue-600 text-white border-gov-blue-600 shadow-sm'
+                    : 'bg-slate-50 dark:bg-slate-950/60 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-gov-blue-400'
+                }`}
+              >
+                <span>All Puroks</span>
+                <span className={`px-1.5 py-0.2 rounded-md text-[10px] font-black ${
+                  purokFilter === '' ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                }`}>
+                  {households.length}
+                </span>
+              </button>
+              {allZones.map((zone) => {
+                const count = purokCounts[zone] || 0;
+                const active = purokFilter === zone;
+                return (
+                  <button
+                    key={zone}
+                    type="button"
+                    onClick={() => setPurokFilter(active ? '' : zone)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold border transition-all cursor-pointer ${
+                      active
+                        ? 'bg-teal-600 text-white border-teal-600 shadow-sm'
+                        : count > 0
+                        ? 'bg-teal-50/70 dark:bg-teal-950/30 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-900/60 hover:border-teal-400'
+                        : 'bg-slate-50/60 dark:bg-slate-950/40 text-slate-400 dark:text-slate-500 border-slate-200/70 dark:border-slate-800/70 hover:border-slate-300'
+                    }`}
+                  >
+                    <span>{zone}</span>
+                    <span className={`px-1.5 py-0.2 rounded-md text-[10px] font-black ${
+                      active
+                        ? 'bg-white/20 text-white'
+                        : count > 0
+                        ? 'bg-teal-600/15 dark:bg-teal-400/20 text-teal-700 dark:text-teal-200'
+                        : 'bg-slate-200/60 dark:bg-slate-800/60 text-slate-400'
+                    }`}>
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
+
       {/* ── Search & Filter ── */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-card p-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
         <div className="relative flex-1">
           <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           <input
             type="text"
-            placeholder="Search by household code, head name, or address..."
+            placeholder="Search by household code, head name, purok, or address..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-700 rounded-xl pl-9 pr-4 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-gov-blue-500/30 transition-shadow"
           />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <select
+            value={purokFilter}
+            onChange={(e) => setPurokFilter(e.target.value)}
+            title="Filter by Purok / Sitio"
+            className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-gov-blue-500/30 transition-shadow"
+          >
+            <option value="">All Puroks / Sitios</option>
+            {SANTA_CRUZ_PUROKS.map((p) => (
+              <option key={p} value={p}>{p}</option>
+            ))}
+          </select>
           <select
             value={poverty}
             onChange={(e) => setPoverty(e.target.value)}
@@ -667,22 +782,37 @@ export const Households: React.FC = () => {
       </div>
 
       {/* ── Household Grid ── */}
-      {isLoading ? (
-        <div className="py-16 text-center flex flex-col items-center gap-3">
-          <div className="w-10 h-10 border-[3px] border-gov-blue-500 border-t-transparent rounded-full animate-spin" />
-          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Fetching household records...</p>
-        </div>
-      ) : households.length === 0 ? (
-        <EmptyState
-          icon={<Home size={36} className="text-slate-300 dark:text-slate-700" />}
-          title="No household profiles found"
-          description={search || poverty ? 'Try adjusting your search or filter.' : 'Click "Create Household" to register the first household profile.'}
-          action={!search && !poverty ? <Button onClick={handleOpenAdd} leftIcon={<Plus size={14} />} size="sm">Create Household</Button> : undefined}
-        />
-      ) : (
+      {(() => {
+        const displayedHouseholds = households.filter((h) => {
+          if (purokFilter && resolveHouseholdPurok(h) !== purokFilter) return false;
+          return true;
+        });
+
+        if (isLoading) {
+          return (
+            <div className="py-16 text-center flex flex-col items-center gap-3">
+              <div className="w-10 h-10 border-[3px] border-gov-blue-500 border-t-transparent rounded-full animate-spin" />
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Fetching household records...</p>
+            </div>
+          );
+        }
+
+        if (displayedHouseholds.length === 0) {
+          return (
+            <EmptyState
+              icon={<Home size={36} className="text-slate-300 dark:text-slate-700" />}
+              title="No household profiles found"
+              description={search || poverty || purokFilter ? `No households found matching your current filter${purokFilter ? ` in ${purokFilter}` : ''}.` : 'Click "Create Household" to register the first household profile.'}
+              action={!search && !poverty && !purokFilter ? <Button onClick={handleOpenAdd} leftIcon={<Plus size={14} />} size="sm">Create Household</Button> : undefined}
+            />
+          );
+        }
+
+        return (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {households.map((h) => {
+          {displayedHouseholds.map((h) => {
             const isRevealed = isItemRevealed(h.id);
+            const resolvedPurok = resolveHouseholdPurok(h);
             const headName = h.head 
               ? `${h.head.first_name} ${h.head.last_name}` 
               : h.head_first_name 
@@ -706,10 +836,16 @@ export const Households: React.FC = () => {
                 <div className="p-5">
                 {/* Header */}
                 <div className="space-y-1">
-                  <div className="flex justify-between items-start">
-                    <span className="text-[10px] bg-gov-blue-50 dark:bg-gov-blue-950/40 text-gov-blue-700 dark:text-gov-blue-300 font-bold px-2.5 py-0.5 rounded-lg tracking-wide uppercase border border-gov-blue-100 dark:border-gov-blue-900/60">
-                      {h.household_number}
-                    </span>
+                  <div className="flex justify-between items-start gap-2">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[10px] bg-gov-blue-50 dark:bg-gov-blue-950/40 text-gov-blue-700 dark:text-gov-blue-300 font-bold px-2.5 py-0.5 rounded-lg tracking-wide uppercase border border-gov-blue-100 dark:border-gov-blue-900/60">
+                        {h.household_number}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[10px] bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 font-extrabold px-2 py-0.5 rounded-lg border border-teal-200 dark:border-teal-800/60">
+                        <MapPin size={9} />
+                        {resolvedPurok}
+                      </span>
+                    </div>
                     <div className="flex gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
                       {isPrivacyMode && (
                         <button onClick={(e) => { e.stopPropagation(); toggleRevealItem(h.id); }} title={isRevealed ? "Mask Info" : "Reveal Info"} className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-blue-500 transition-colors">
@@ -808,7 +944,8 @@ export const Households: React.FC = () => {
             );
           })}
         </div>
-      )}
+        );
+      })()}
 
       {/* Comprehensive Create / Edit Household Profiling Modal */}
       {showModal && (
