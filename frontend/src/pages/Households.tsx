@@ -657,14 +657,17 @@ export const Households: React.FC = () => {
         ))}
       </div>
 
-      {/* ── Purok / Sitio Overview & Quick Filter Pills ── */}
+      {/* ── Purok / Sitio Overview & Quick Filter Pills (Only shows Puroks with households) ── */}
       {(() => {
         const purokCounts: Record<string, number> = {};
         households.forEach((h) => {
           const p = resolveHouseholdPurok(h);
           purokCounts[p] = (purokCounts[p] || 0) + 1;
         });
-        const allZones = Array.from(new Set([...SANTA_CRUZ_PUROKS, ...Object.keys(purokCounts)]));
+        const orderedZones = Array.from(new Set([...SANTA_CRUZ_PUROKS, ...Object.keys(purokCounts)]));
+        const activeZones = orderedZones.filter((zone) => (purokCounts[zone] || 0) > 0 || purokFilter === zone);
+
+        if (activeZones.length === 0) return null;
 
         return (
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-card p-4 space-y-2.5">
@@ -700,7 +703,7 @@ export const Households: React.FC = () => {
                   {households.length}
                 </span>
               </button>
-              {allZones.map((zone) => {
+              {activeZones.map((zone) => {
                 const count = purokCounts[zone] || 0;
                 const active = purokFilter === zone;
                 return (
@@ -711,18 +714,14 @@ export const Households: React.FC = () => {
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold border transition-all cursor-pointer ${
                       active
                         ? 'bg-teal-600 text-white border-teal-600 shadow-sm'
-                        : count > 0
-                        ? 'bg-teal-50/70 dark:bg-teal-950/30 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-900/60 hover:border-teal-400'
-                        : 'bg-slate-50/60 dark:bg-slate-950/40 text-slate-400 dark:text-slate-500 border-slate-200/70 dark:border-slate-800/70 hover:border-slate-300'
+                        : 'bg-teal-50/70 dark:bg-teal-950/30 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-900/60 hover:border-teal-400'
                     }`}
                   >
                     <span>{zone}</span>
                     <span className={`px-1.5 py-0.2 rounded-md text-[10px] font-black ${
                       active
                         ? 'bg-white/20 text-white'
-                        : count > 0
-                        ? 'bg-teal-600/15 dark:bg-teal-400/20 text-teal-700 dark:text-teal-200'
-                        : 'bg-slate-200/60 dark:bg-slate-800/60 text-slate-400'
+                        : 'bg-teal-600/15 dark:bg-teal-400/20 text-teal-700 dark:text-teal-200'
                     }`}>
                       {count}
                     </span>
@@ -754,7 +753,7 @@ export const Households: React.FC = () => {
             className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-gov-blue-500/30 transition-shadow"
           >
             <option value="">All Puroks / Sitios</option>
-            {SANTA_CRUZ_PUROKS.map((p) => (
+            {Array.from(new Set(households.map((h) => resolveHouseholdPurok(h)))).map((p) => (
               <option key={p} value={p}>{p}</option>
             ))}
           </select>
@@ -869,12 +868,6 @@ export const Households: React.FC = () => {
                   </p>
 
                   <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                    {h.purok && (
-                      <span className="flex items-center gap-1 text-[10px] bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 font-bold px-2 py-0.5 rounded-lg border border-teal-200 dark:border-teal-900/50">
-                        <MapPin size={9} />
-                        {h.purok}
-                      </span>
-                    )}
                     {h.housing_tenure && <span className="bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[10px] font-bold px-2 py-0.5 rounded">🏠 {h.housing_tenure}</span>}
                     {displayIncome && <span className="bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-300 text-[10px] font-bold px-2 py-0.5 rounded font-mono">{displayIncome}</span>}
                   </div>
