@@ -41,7 +41,7 @@ export const CookieBanner: React.FC = () => {
   return (
     <aside
       aria-label="Data Privacy and Essential Cookies Notice"
-      className="fixed bottom-4 left-4 right-4 sm:right-auto sm:max-w-md z-40"
+      className="fixed bottom-20 md:bottom-5 left-4 right-4 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:w-[calc(100%-2rem)] sm:max-w-lg z-[70]"
     >
       <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-2xl p-4 flex flex-col gap-3">
         <div className="flex items-start justify-between gap-3">
