@@ -71,6 +71,7 @@ func SetupRouter() *gin.Engine {
 		api.GET("/settings/clinic-schedule", settingsHandler.GetClinicSchedule)
 		api.GET("/settings/kiosk-wallpaper", settingsHandler.GetKioskWallpaper)
 		api.GET("/settings/portal-config", settingsHandler.GetPortalConfig)
+		api.GET("/settings/hero-banner", settingsHandler.GetHeroBanner)
 
 		// Frontend JS error reporting (publicly accessible so errors on /login or before authentication are captured)
 		api.POST("/dev/report-error", middleware.ReportFrontendError)
@@ -205,6 +206,7 @@ func SetupRouter() *gin.Engine {
 			staffOnly.PUT("/settings/clinic-schedule", settingsHandler.UpdateClinicSchedule)
 			staffOnly.PUT("/settings/kiosk-wallpaper", settingsHandler.UpdateKioskWallpaper)
 			staffOnly.PUT("/settings/portal-config", settingsHandler.UpdatePortalConfig)
+			staffOnly.PUT("/settings/hero-banner", settingsHandler.UpdateHeroBanner)
 
 			// Dashboards
 			staffOnly.GET("/analytics/dashboard", analyticsHandler.GetStats)

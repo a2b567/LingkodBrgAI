@@ -87,7 +87,7 @@ export const Landing: React.FC = () => {
   const [contactHours, setContactHours] = useState(localStorage.getItem('brgy_hours') || 'Mon-Fri: 8:00 AM - 5:00 PM');
   const [heroBg, setHeroBg] = useState<string | null>(localStorage.getItem('brgy_hero_bg') || null);
 
-  // Real-time synchronization polling for changes made in Settings.tsx and live DB stats
+  // Real-time synchronization from cloud DB (Hero Banner, Portal Contact/Hours & live stats)
   useEffect(() => {
     const fetchLiveStats = async () => {
       try {
@@ -97,20 +97,43 @@ export const Landing: React.FC = () => {
         console.error('Failed to fetch public stats', e);
       }
     };
-    fetchLiveStats();
 
-    const syncData = () => {
+    const fetchCloudBranding = async () => {
+      try {
+        const heroRes: any = await api.settings.getHeroBanner();
+        if (heroRes && typeof heroRes.image_url === 'string') {
+          setHeroBg(heroRes.image_url || null);
+          try {
+            if (heroRes.image_url) {
+              localStorage.setItem('brgy_hero_bg', heroRes.image_url);
+            } else {
+              localStorage.removeItem('brgy_hero_bg');
+            }
+          } catch {}
+        }
+      } catch {}
+
+      try {
+        const portalCfg: any = await api.settings.getPortalConfig();
+        if (portalCfg && typeof portalCfg === 'object') {
+          if (portalCfg.address) setContactAddress(portalCfg.address);
+          if (portalCfg.hotline) setContactHotline(portalCfg.hotline);
+          if (portalCfg.email) setContactEmail(portalCfg.email);
+          if (portalCfg.business_hours) setContactHours(portalCfg.business_hours);
+        }
+      } catch {}
+    };
+
+    fetchLiveStats();
+    fetchCloudBranding();
+
+    const syncLocal = () => {
       try {
         const savedAnn = localStorage.getItem('lingkod_landing_announcements');
         if (savedAnn) setAnnouncements(JSON.parse(savedAnn));
       } catch { }
-      setContactAddress(localStorage.getItem('brgy_address') || 'F.T. San Luis Ave., Barangay Santa Cruz, Bay, Laguna 4033');
-      setContactHotline(localStorage.getItem('brgy_hotline') || '(049) 501-2749');
-      setContactEmail(localStorage.getItem('brgy_email') || 'info@brgysantacruz-bay.gov.ph');
-      setContactHours(localStorage.getItem('brgy_hours') || 'Mon-Fri: 8:00 AM - 5:00 PM');
-      setHeroBg(localStorage.getItem('brgy_hero_bg') || null);
     };
-    const timer = setInterval(syncData, 5000);
+    const timer = setInterval(syncLocal, 5000);
     const statsTimer = setInterval(fetchLiveStats, 30000);
     return () => {
       clearInterval(timer);

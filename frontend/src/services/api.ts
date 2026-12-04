@@ -1355,6 +1355,32 @@ export const api = {
         () => ({ message: 'Portal contact & operating hours saved!', data })
       );
     },
+
+    getHeroBanner: () =>
+      withFallback(
+        () => client.get<{ data: { image_url: string; theme_name?: string } }>('/settings/hero-banner').then(r => r.data.data || r.data),
+        () => ({
+          image_url: localStorage.getItem('brgy_hero_bg') || '',
+          theme_name: localStorage.getItem('brgy_hero_bg_theme') || 'Default Clean Theme',
+        })
+      ),
+
+    updateHeroBanner: (data: { image_url: string; theme_name?: string }) => {
+      try {
+        if (data.image_url) {
+          localStorage.setItem('brgy_hero_bg', data.image_url);
+        } else {
+          localStorage.removeItem('brgy_hero_bg');
+        }
+        if (data.theme_name) {
+          localStorage.setItem('brgy_hero_bg_theme', data.theme_name);
+        }
+      } catch {}
+      return withFallback(
+        () => client.put<{ message: string; data: any }>('/settings/hero-banner', data).then(r => r.data),
+        () => ({ message: 'Landing Page Hero Background saved!', data })
+      );
+    },
   },
 };
 

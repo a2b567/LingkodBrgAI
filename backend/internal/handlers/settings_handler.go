@@ -558,3 +558,84 @@ func (h *SettingsHandler) UpdatePortalConfig(c *gin.Context) {
 		"data":    req,
 	})
 }
+
+// HeroBannerConfig stores the public Landing Page Hero Background synchronized across all users and devices.
+type HeroBannerConfig struct {
+	ImageURL  string `json:"image_url"`
+	ThemeName string `json:"theme_name"`
+	UpdatedBy string `json:"updated_by,omitempty"`
+	UpdatedAt string `json:"updated_at,omitempty"`
+}
+
+// GetHeroBanner returns the active public Landing Page Hero Background
+func (h *SettingsHandler) GetHeroBanner(c *gin.Context) {
+	val, ok := getCachedSettingValue("landing_hero_bg")
+	if !ok {
+		c.JSON(http.StatusOK, gin.H{"data": HeroBannerConfig{ImageURL: "", ThemeName: "Default Clean Theme"}})
+		return
+	}
+
+	var cfg HeroBannerConfig
+	if err := json.Unmarshal([]byte(val), &cfg); err != nil {
+		c.JSON(http.StatusOK, gin.H{"data": HeroBannerConfig{ImageURL: "", ThemeName: "Default Clean Theme"}})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"data": cfg})
+}
+
+// UpdateHeroBanner allows staff/captain to upload, select, or clear the global Landing Page Hero Background
+func (h *SettingsHandler) UpdateHeroBanner(c *gin.Context) {
+	db := config.DB
+	if db == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Database unavailable"})
+		return
+	}
+
+	var req HeroBannerConfig
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid hero banner payload"})
+		return
+	}
+
+	if usernameVal, exists := c.Get("username"); exists {
+		req.UpdatedBy = usernameVal.(string)
+	} else {
+		req.UpdatedBy = "Barangay Captain / Admin"
+	}
+	req.UpdatedAt = time.Now().Format(time.RFC3339)
+
+	dataBytes, err := json.Marshal(req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to serialize hero banner setting"})
+		return
+	}
+
+	setting := models.SystemSetting{
+		Key:       "landing_hero_bg",
+		Value:     string(dataBytes),
+		UpdatedAt: time.Now(),
+	}
+
+	var existing models.SystemSetting
+	if err := db.First(&existing, "key = ?", "landing_hero_bg").Error; err != nil {
+		if createErr := db.Create(&setting).Error; createErr != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save hero banner setting"})
+			return
+		}
+	} else {
+		existing.Value = setting.Value
+		existing.UpdatedAt = setting.UpdatedAt
+		if saveErr := db.Save(&existing).Error; saveErr != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update hero banner setting"})
+			return
+		}
+	}
+
+	setCachedSettingValue("landing_hero_bg", setting.Value)
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": "Matagumpay na na-save ang Landing Page Hero Background para sa lahat ng user!",
+		"data":    req,
+	})
+}

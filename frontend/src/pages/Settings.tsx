@@ -198,26 +198,104 @@ export const Settings: React.FC = () => {
     setPortalHotlines(portalHotlines.filter((_, i) => i !== idx));
   };
 
-  // Hero Background
+  // Hero Background (Cloud-synced via Supabase so all visitors & devices see uploaded banners)
   const [heroBgPreview, setHeroBgPreview] = useState<string | null>(localStorage.getItem('brgy_hero_bg') || null);
+  const [heroThemeName, setHeroThemeName] = useState<string>(localStorage.getItem('brgy_hero_bg_theme') || 'Default Clean Theme');
+  const [isSavingHeroBg, setIsSavingHeroBg] = useState(false);
+  const [heroBgSuccessMsg, setHeroBgSuccessMsg] = useState('');
+  const [heroBgErrorMsg, setHeroBgErrorMsg] = useState('');
   const heroBgInputRef = useRef<HTMLInputElement>(null);
 
-  const handleHeroBgUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const dataUrl = ev.target?.result as string;
-      localStorage.setItem('brgy_hero_bg', dataUrl);
-      setHeroBgPreview(dataUrl);
-    };
-    reader.readAsDataURL(file);
+  useEffect(() => {
+    api.settings.getHeroBanner().then((cfg: any) => {
+      if (cfg && typeof cfg.image_url === 'string') {
+        setHeroBgPreview(cfg.image_url || null);
+        if (cfg.theme_name) setHeroThemeName(cfg.theme_name);
+        try {
+          if (cfg.image_url) {
+            localStorage.setItem('brgy_hero_bg', cfg.image_url);
+          } else {
+            localStorage.removeItem('brgy_hero_bg');
+          }
+          if (cfg.theme_name) localStorage.setItem('brgy_hero_bg_theme', cfg.theme_name);
+        } catch {}
+      }
+    }).catch(() => {});
+  }, []);
+
+  const compressImageFile = (file: File, maxWidth = 1600, quality = 0.82): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Failed to read image'));
+      reader.onload = (ev) => {
+        const rawUrl = ev.target?.result as string;
+        const img = new Image();
+        img.onerror = () => resolve(rawUrl);
+        img.onload = () => {
+          const scale = Math.min(1, maxWidth / (img.width || maxWidth));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(rawUrl);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.src = rawUrl;
+      };
+      reader.readAsDataURL(file);
+    });
   };
 
-  const handleRemoveHeroBg = () => {
-    localStorage.removeItem('brgy_hero_bg');
-    setHeroBgPreview(null);
+  const handleSaveHeroBgToCloud = async (imgUrl: string | null, themeLabel: string) => {
+    setIsSavingHeroBg(true);
+    setHeroBgErrorMsg('');
+    setHeroBgSuccessMsg('');
+    try {
+      const res: any = await api.settings.updateHeroBanner({
+        image_url: imgUrl || '',
+        theme_name: themeLabel,
+      });
+      setHeroBgPreview(imgUrl);
+      setHeroThemeName(themeLabel);
+      setHeroBgSuccessMsg(res?.message || 'Matagumpay na na-save ang Landing Page Hero Background para sa lahat ng user!');
+      setTimeout(() => setHeroBgSuccessMsg(''), 5000);
+    } catch (err: any) {
+      setHeroBgErrorMsg(err?.response?.data?.error || 'Nabigong i-save sa cloud ang hero banner. Pakisubukang muli.');
+    } finally {
+      setIsSavingHeroBg(false);
+    }
+  };
+
+  const handleHeroBgUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setHeroBgErrorMsg('Pumili lamang ng wastong image file (JPG, PNG, WebP).');
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setHeroBgErrorMsg('Masyadong malaki ang file (Maximum 8MB).');
+      return;
+    }
+    try {
+      const compressed = await compressImageFile(file, 1600, 0.82);
+      setHeroBgPreview(compressed);
+      setHeroThemeName(`Uploaded: ${file.name}`);
+      await handleSaveHeroBgToCloud(compressed, `Uploaded: ${file.name}`);
+    } catch {
+      setHeroBgErrorMsg('Nabigong basahin ang imahe.');
+    } finally {
+      if (heroBgInputRef.current) heroBgInputRef.current.value = '';
+    }
+  };
+
+  const handleRemoveHeroBg = async () => {
     if (heroBgInputRef.current) heroBgInputRef.current.value = '';
+    await handleSaveHeroBgToCloud(null, 'Default Clean Theme');
   };
 
   // Kiosk Wallpaper Display states (Captain & Admin)
@@ -293,7 +371,7 @@ export const Settings: React.FC = () => {
     },
   ];
 
-  const handleKioskFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleKioskFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -302,21 +380,19 @@ export const Settings: React.FC = () => {
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      setKioskWallpaperErrorMsg('Masyadong malaki ang file (Maximum 5MB). Mangyaring pumili ng mas maliit na imahe.');
+    if (file.size > 8 * 1024 * 1024) {
+      setKioskWallpaperErrorMsg('Masyadong malaki ang file (Maximum 8MB). Mangyaring pumili ng mas maliit na imahe.');
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const base64 = event.target?.result as string;
-      if (base64) {
-        setKioskWallpaperUrl(base64);
-        setKioskThemeName(`Uploaded Image: ${file.name}`);
-        setKioskWallpaperErrorMsg('');
-      }
-    };
-    reader.readAsDataURL(file);
+    try {
+      const compressed = await compressImageFile(file, 1600, 0.82);
+      setKioskWallpaperUrl(compressed);
+      setKioskThemeName(`Uploaded Image: ${file.name}`);
+      setKioskWallpaperErrorMsg('');
+    } catch {
+      setKioskWallpaperErrorMsg('Nabigong basahin ang larawan.');
+    }
   };
 
   const handleSaveKioskWallpaper = async () => {
@@ -1905,34 +1981,102 @@ export const Settings: React.FC = () => {
                 </CardContent>
               </Card>
 
-              {/* Hero Banner Upload */}
+              {/* Hero Banner Upload (Cloud-synced to all users, just like Kiosk Wallpaper) */}
               <Card>
                 <CardHeader>
-                  <CardTitle>Landing Page Hero Background</CardTitle>
-                  <CardDescription>Upload a custom cover photograph for the public resident portal.</CardDescription>
+                  <div className="flex items-center justify-between gap-3 flex-wrap">
+                    <div>
+                      <CardTitle>Landing Page Hero Background</CardTitle>
+                      <CardDescription>
+                        Mag-upload ng sariling larawan o pumili ng preset — awtomatikong makikita ng lahat ng residente at bisita sa public portal.
+                      </CardDescription>
+                    </div>
+                    <Badge variant="info" className="text-[10px]">Cloud Synced • All Users</Badge>
+                  </div>
                 </CardHeader>
                 <CardContent className="space-y-4">
+                  {heroBgSuccessMsg && (
+                    <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300 text-xs font-bold rounded-xl flex items-center gap-2">
+                      <CheckCircle2 size={15} className="shrink-0" />
+                      {heroBgSuccessMsg}
+                    </div>
+                  )}
+                  {heroBgErrorMsg && (
+                    <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 dark:bg-rose-950/40 dark:border-rose-800 dark:text-rose-300 text-xs font-bold rounded-xl flex items-center gap-2">
+                      <AlertTriangle size={15} className="shrink-0" />
+                      {heroBgErrorMsg}
+                    </div>
+                  )}
+
                   {heroBgPreview ? (
                     <div className="relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 group">
-                      <img src={heroBgPreview} alt="Hero Background Preview" className="w-full h-44 object-cover" />
-                      <div className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                        <Button variant="danger" size="sm" onClick={handleRemoveHeroBg} leftIcon={<Trash size={13} />}>Remove Background</Button>
+                      <img src={heroBgPreview} alt="Hero Background Preview" className="w-full h-48 object-cover" />
+                      <div className="absolute inset-0 bg-black/50 flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <Button size="sm" onClick={() => heroBgInputRef.current?.click()} leftIcon={<Upload size={13} />} disabled={isSavingHeroBg}>
+                          Change Photo
+                        </Button>
+                        <Button variant="danger" size="sm" onClick={handleRemoveHeroBg} leftIcon={<Trash size={13} />} disabled={isSavingHeroBg}>
+                          Remove Background
+                        </Button>
                       </div>
-                      <div className="absolute bottom-2 left-2 bg-black/60 backdrop-blur-sm text-white text-[10px] font-bold px-2 py-0.5 rounded-md">Active</div>
+                      <div className="absolute bottom-2 left-2 bg-black/70 backdrop-blur-sm text-white text-[10px] font-bold px-2.5 py-1 rounded-lg flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                        Live for All Users • {heroThemeName}
+                      </div>
                     </div>
                   ) : (
                     <button
                       type="button"
+                      disabled={isSavingHeroBg}
                       onClick={() => heroBgInputRef.current?.click()}
-                      className="w-full border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-xl p-10 flex flex-col items-center gap-3 text-slate-400 dark:text-slate-500 hover:border-gov-blue-400 hover:text-gov-blue-600 dark:hover:border-gov-blue-600 dark:hover:text-gov-blue-400 transition-all bg-slate-50/50 dark:bg-slate-900/30 cursor-pointer"
+                      className="w-full border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-xl p-10 flex flex-col items-center gap-3 text-slate-400 dark:text-slate-500 hover:border-gov-blue-400 hover:text-gov-blue-600 dark:hover:border-gov-blue-600 dark:hover:text-gov-blue-400 transition-all bg-slate-50/50 dark:bg-slate-900/30 cursor-pointer disabled:opacity-60"
                     >
                       <ImagePlus size={28} />
                       <div className="text-center">
-                        <p className="text-xs font-bold text-slate-700 dark:text-slate-300">Click to upload hero banner</p>
-                        <p className="text-[10px] mt-0.5">JPG, PNG, WEBP (Max 5MB recommended)</p>
+                        <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                          {isSavingHeroBg ? 'Uploading & Syncing to Cloud...' : 'Click to upload hero banner'}
+                        </p>
+                        <p className="text-[10px] mt-0.5">JPG, PNG, WEBP • Auto-optimized & visible to all users</p>
                       </div>
                     </button>
                   )}
+
+                  {/* Quick Barangay Presets (same curated library as Kiosk) */}
+                  <div className="pt-2 space-y-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+                      Quick Barangay Presets (One-Click Sync to All Users)
+                    </span>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                      {curatedKioskWallpapers.map((preset) => {
+                        const isSelected = (heroBgPreview || '') === preset.url;
+                        return (
+                          <button
+                            key={preset.name}
+                            type="button"
+                            disabled={isSavingHeroBg}
+                            onClick={() => handleSaveHeroBgToCloud(preset.url || null, preset.name)}
+                            className={`p-2 rounded-xl border text-left transition-all cursor-pointer disabled:opacity-50 ${
+                              isSelected
+                                ? 'border-gov-blue-500 bg-gov-blue-50/60 dark:bg-gov-blue-950/40 ring-1 ring-gov-blue-500'
+                                : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 hover:border-gov-blue-400'
+                            }`}
+                          >
+                            {preset.url ? (
+                              <img src={preset.preview} alt={preset.name} className="w-full h-16 object-cover rounded-lg mb-1.5" />
+                            ) : (
+                              <div
+                                className="w-full h-16 rounded-lg mb-1.5 border border-slate-700/40"
+                                style={{ background: preset.preview }}
+                              />
+                            )}
+                            <p className="text-[11px] font-bold text-slate-900 dark:text-white truncate">{preset.name}</p>
+                            <p className="text-[9px] text-slate-500 dark:text-slate-400 truncate">{preset.desc}</p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   <input ref={heroBgInputRef} type="file" accept="image/*" onChange={handleHeroBgUpload} className="hidden" />
                 </CardContent>
               </Card>
