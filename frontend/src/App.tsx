@@ -4,6 +4,7 @@ import { useAuthStore } from './store/authStore';
 import { DashboardLayout } from './layouts/DashboardLayout';
 import { PWAInstallBanner } from './components/PWAInstallBanner';
 import { CookieBanner } from './components/CookieBanner';
+import { Analytics } from '@vercel/analytics/react';
 
 // Core entry routes (synchronously imported for instant reliability)
 import { Login } from './pages/Login';
@@ -286,6 +287,9 @@ export const App: React.FC = () => {
 
       {/* Global Progressive Web App Install Banner */}
       <PWAInstallBanner />
+
+      {/* Privacy-Friendly Cookie-Free Vercel Web Analytics */}
+      <Analytics />
     </BrowserRouter>
   );
 };

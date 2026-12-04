@@ -70,6 +70,9 @@ export const Register: React.FC = () => {
   // Address selection state (Purok selection + optional street)
   const [selectedPurok, setSelectedPurok] = useState('');
   const [streetDetail, setStreetDetail] = useState('');
+  // Anti-spam honeypot + minimum human fill timing
+  const [honeypot, setHoneypot] = useState('');
+  const formLoadedAt = useRef<number>(Date.now());
 
   const handlePurokSelect = (purok: string) => {
     setSelectedPurok(purok);
@@ -194,6 +197,15 @@ export const Register: React.FC = () => {
     setError('');
     setPrivacyError(false);
 
+    // Anti-bot honeypot + instant-submit timing guard
+    if (honeypot.trim()) {
+      return;
+    }
+    if (Date.now() - formLoadedAt.current < 1500) {
+      setError('Please review your registration details carefully before submitting.');
+      return;
+    }
+
     if (!formData.first_name || !formData.last_name || !formData.email || !formData.password) {
       setError('Please fill in all required personal and account fields.');
       return;
@@ -238,7 +250,7 @@ export const Register: React.FC = () => {
     try {
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { confirm_password, ...submitData } = formData;
-      await api.auth.register(submitData);
+      await api.auth.register({ ...submitData, website: honeypot });
       setSuccess(true);
       setTimeout(() => navigate('/login'), 4000);
     } catch (err: any) {
@@ -322,6 +334,19 @@ export const Register: React.FC = () => {
 
         {!success && (
           <form onSubmit={handleRegister} className="space-y-7">
+            {/* Invisible anti-bot honeypot field */}
+            <div className="sr-only" aria-hidden="true">
+              <label htmlFor="register-website">Website</label>
+              <input
+                id="register-website"
+                name="website"
+                type="text"
+                tabIndex={-1}
+                autoComplete="off"
+                value={honeypot}
+                onChange={(e) => setHoneypot(e.target.value)}
+              />
+            </div>
 
             {/* ── Section 1: Account Credentials ── */}
             <div className="space-y-4">
@@ -918,7 +943,7 @@ export const Register: React.FC = () => {
         onClose={() => setShowCaptchaModal(false)}
         onVerified={handleCaptchaSuccess}
         title="Security Verification"
-        subtitle="Paki-check ang reCAPTCHA sa ibaba upang makumpleto ang pagpaparehistro"
+        subtitle="Kumpletuhin ang security check sa ibaba upang makumpleto ang pagpaparehistro"
       />
 
       {/* Official Google SSO Account Chooser Modal */}

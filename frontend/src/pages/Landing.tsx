@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
   FileText, Calendar, AlertOctagon, Briefcase, Sun, Moon,
-  ArrowRight, Search, ShieldCheck, Sparkles, MessageSquareCode,
+  ArrowRight, ShieldCheck, Sparkles, MessageSquareCode,
   ChevronRight, MapPin, Phone, Mail, Clock, CheckCircle2, QrCode, Camera, X, Upload, Menu
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
@@ -487,40 +487,33 @@ export const Landing: React.FC = () => {
               Access digital certificates, real-time announcements, online appointment slots with AI congestion forecast, and secure business permit clearance directly from your device.
             </p>
 
-            {/* Verification Form Quick Access */}
-            <form onSubmit={handleVerifySubmit} className="max-w-md mx-auto lg:mx-0 p-1.5 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 flex items-center shadow-lg dark:shadow-2xl dark:shadow-slate-950/80 focus-within:border-gov-blue-500 dark:focus-within:border-gov-blue-400 transition-all">
-              <div className="pl-3.5 text-slate-400 dark:text-slate-500">
-                <Search size={16} />
+            {/* Focused Primary Call to Action */}
+            <div className="pt-2 space-y-3.5">
+              <div className="flex justify-center lg:justify-start">
+                <button
+                  onClick={handlePortalRedirect}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 bg-gradient-to-r from-gov-blue-600 to-gov-blue-800 hover:from-gov-blue-700 hover:to-gov-blue-900 text-white font-bold text-xs sm:text-sm px-8 py-4 rounded-2xl shadow-xl shadow-gov-blue-600/25 dark:shadow-gov-blue-900/40 hover:scale-[1.02] active:scale-[0.98] transition-all uppercase tracking-wider cursor-pointer"
+                >
+                  Access Citizen Portal
+                  <ArrowRight size={15} />
+                </button>
               </div>
-              <input
-                type="text"
-                value={verifyHash}
-                onChange={(e) => setVerifyHash(e.target.value)}
-                placeholder="Paste QR ID (e.g. QR-RES-...) or Certificate Hash..."
-                className="flex-1 bg-transparent border-0 outline-none text-xs px-3 py-3 w-full focus:ring-0 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
-              />
-              <button
-                type="submit"
-                className="bg-gov-blue-600 hover:bg-gov-blue-700 dark:bg-gov-blue-500 dark:hover:bg-gov-blue-600 text-white font-bold text-xs py-3 px-5 rounded-2xl transition-colors shadow-md flex-shrink-0"
-              >
-                Verify QR
-              </button>
-            </form>
-
-            <div className="pt-2 flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4">
-              <button
-                onClick={handlePortalRedirect}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-gradient-to-r from-gov-blue-600 to-gov-blue-800 hover:from-gov-blue-700 hover:to-gov-blue-900 text-white font-bold text-xs px-7.5 py-4 rounded-2xl shadow-xl shadow-gov-blue-600/20 dark:shadow-gov-blue-900/40 hover:scale-[1.02] active:scale-[0.98] transition-all uppercase tracking-wider"
-              >
-                Access Citizen Portal
-                <ArrowRight size={14} />
-              </button>
-              <Link
-                to="/register"
-                className="w-full sm:w-auto inline-flex items-center justify-center font-bold text-xs text-slate-700 dark:text-slate-200 px-7.5 py-4 border border-slate-200 dark:border-slate-800 rounded-2xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800/80 transition-colors uppercase tracking-wider shadow-xs"
-              >
-                Create Account
-              </Link>
+              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-4 gap-y-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                <Link
+                  to="/register"
+                  className="hover:text-gov-blue-600 dark:hover:text-gov-blue-400 transition-colors underline-offset-4 hover:underline"
+                >
+                  New resident? Register profile
+                </Link>
+                <span className="text-slate-300 dark:text-slate-700">&bull;</span>
+                <a
+                  href="#verify"
+                  className="inline-flex items-center gap-1 hover:text-gov-blue-600 dark:hover:text-gov-blue-400 transition-colors underline-offset-4 hover:underline"
+                >
+                  <QrCode size={13} />
+                  Verify a document QR
+                </a>
+              </div>
             </div>
           </div>
 

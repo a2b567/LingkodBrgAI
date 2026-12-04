@@ -76,6 +76,7 @@ type AuthHandler struct{}
 type LoginRequest struct {
 	Username string `json:"username" binding:"required"`
 	Password string `json:"password" binding:"required"`
+	Website  string `json:"website"` // Invisible anti-bot honeypot field (must remain empty)
 }
 
 type RegisterRequest struct {
@@ -93,6 +94,7 @@ type RegisterRequest struct {
 	VoterStatus   string `json:"voter_status"`
 	IsPWD         bool   `json:"is_pwd"`
 	IsSenior      bool   `json:"is_senior"`
+	Website       string `json:"website"` // Invisible anti-bot honeypot field (must remain empty)
 }
 
 type GoogleAuthRequest struct {
@@ -196,6 +198,12 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		return
 	}
 
+	// Anti-bot honeypot trap (invisible field never filled by human browsers)
+	if strings.TrimSpace(req.Website) != "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Automated submission blocked."})
+		return
+	}
+
 	var user models.User
 	db := config.DB
 	cleanInput := strings.TrimSpace(req.Username)
@@ -271,6 +279,12 @@ func (h *AuthHandler) Register(c *gin.Context) {
 	var req RegisterRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	// Anti-bot honeypot trap (invisible field never filled by human browsers)
+	if strings.TrimSpace(req.Website) != "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Automated registration blocked."})
 		return
 	}
 

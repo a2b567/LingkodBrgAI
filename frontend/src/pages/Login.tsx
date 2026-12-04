@@ -51,9 +51,10 @@ export const Login: React.FC = () => {
   const loginStore = useAuthStore(state => state.login);
   const navigate = useNavigate();
 
-  // --- CAPTCHA & Google SSO State ---
+  // --- CAPTCHA, Honeypot & Google SSO State ---
   const [showCaptchaModal, setShowCaptchaModal] = useState(false);
   const [showGoogleModal, setShowGoogleModal] = useState(false);
+  const [honeypot, setHoneypot] = useState('');
 
   // Password Complexity Verification Rules
   const meetsLength = (newPassword || '').length >= 8;
@@ -71,7 +72,7 @@ export const Login: React.FC = () => {
     setIsLoading(true);
 
     try {
-      const data = await api.auth.login({ username, password });
+      const data = await api.auth.login({ username, password, website: honeypot });
       
       const isStaffUser = data.user?.role && data.user.role !== 'Resident';
 
@@ -101,6 +102,10 @@ export const Login: React.FC = () => {
     e.preventDefault();
     setError('');
     setInfo('');
+
+    if (honeypot.trim()) {
+      return;
+    }
 
     if (!username.trim() || !password.trim()) {
       setError('Please enter your username/email and password.');
@@ -452,6 +457,20 @@ export const Login: React.FC = () => {
           )
         ) : !otpMode ? (
           <form onSubmit={handleLogin} className="space-y-4">
+            {/* Invisible anti-bot honeypot field */}
+            <div className="sr-only" aria-hidden="true">
+              <label htmlFor="login-website">Website</label>
+              <input
+                id="login-website"
+                name="website"
+                type="text"
+                tabIndex={-1}
+                autoComplete="off"
+                value={honeypot}
+                onChange={(e) => setHoneypot(e.target.value)}
+              />
+            </div>
+
             <div className="space-y-1.5">
               <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
                 Username or Email
@@ -617,7 +636,7 @@ export const Login: React.FC = () => {
         onClose={() => setShowCaptchaModal(false)}
         onVerified={handleCaptchaSuccess}
         title="Security Verification"
-        subtitle="Paki-check ang reCAPTCHA sa ibaba upang makapasok sa Dashboard"
+        subtitle="Kumpletuhin ang security check sa ibaba upang makapasok sa Dashboard"
       />
 
       {/* Official Google SSO Account Chooser Modal */}

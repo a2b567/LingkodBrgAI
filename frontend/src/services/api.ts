@@ -249,7 +249,7 @@ async function withFallback<T>(apiCall: () => Promise<T>, fallbackDataFn: () => 
 
 export const api = {
   auth: {
-    login: (data: { username: string; password?: string }) =>
+    login: (data: { username: string; password?: string; website?: string }) =>
       withFallback(
         () => client.post<{ token: string; user: User; otp?: string }>('/auth/login', data).then(r => r.data),
         () => {
