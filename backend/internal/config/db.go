@@ -36,8 +36,14 @@ type DBInfo struct {
 func InitDB(cfg *Config) (*gorm.DB, error) {
 	var err error
 
+	// Check if local-only isolation mode is enabled (never applies on Vercel production)
+	useLocalOnly := os.Getenv("VERCEL") != "1" && (os.Getenv("USE_LOCAL_DB") == "true" || os.Getenv("USE_LOCAL_DB") == "1")
+	if useLocalOnly {
+		log.Println("[LOCAL DB MODE] USE_LOCAL_DB=true — Running strictly on local SQLite (lingkodbrgai.db). Live Supabase DB is DISCONNECTED.")
+	}
+
 	// 1. Check if Cloud Database (PostgreSQL) is configured
-	hasCloudConfig := cfg.DatabaseURL != "" || (cfg.DBHost != "" && cfg.DBHost != "sqlite" && cfg.DBHost != "localhost")
+	hasCloudConfig := !useLocalOnly && (cfg.DatabaseURL != "" || (cfg.DBHost != "" && cfg.DBHost != "sqlite" && cfg.DBHost != "localhost"))
 	cloudPath := "lingkodbrgai_cloud.db"
 	if os.Getenv("VERCEL") == "1" {
 		cloudPath = "/tmp/lingkodbrgai_cloud.db"
@@ -80,7 +86,7 @@ func InitDB(cfg *Config) (*gorm.DB, error) {
 				Logger: logger.Default.LogMode(logger.Warn),
 			})
 		}
-	} else {
+	} else if !useLocalOnly {
 		log.Printf("[CLOUD DB] Initializing Secondary Hybrid Cloud DB (%s)...", cloudPath)
 		CloudDB, err = gorm.Open(sqlite.Open(cloudPath), &gorm.Config{
 			Logger: logger.Default.LogMode(logger.Info),
@@ -178,6 +184,13 @@ func InitDB(cfg *Config) (*gorm.DB, error) {
 			log.Printf("[LOCAL DB WARNING] Local DB auto-migration warning: %v", err)
 		} else {
 			log.Println("[LOCAL DB] Primary Local Database migration completed.")
+			var userCount int64
+			DB.Model(&models.User{}).Count(&userCount)
+			if userCount == 0 {
+				if seedErr := SeedDatabase(DB); seedErr != nil {
+					log.Printf("[LOCAL DB WARNING] Local DB seed warning: %v", seedErr)
+				}
+			}
 		}
 	}
 
