@@ -1126,7 +1126,15 @@ export const Landing: React.FC = () => {
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 xl:px-12 border-t border-slate-200/60 dark:border-slate-800/60 pt-8 mt-12 flex flex-col sm:flex-row items-center justify-between gap-4 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest select-none">
           <p>© 2026 Barangay Santa Cruz, Bay, Laguna. All Rights Reserved.</p>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            <Link to="/privacy-policy" className="hover:text-gov-blue-600 dark:hover:text-gov-blue-400 transition-colors">
+              Privacy Policy (RA 10173)
+            </Link>
+            <span className="text-slate-300 dark:text-slate-700">&bull;</span>
+            <Link to="/terms" className="hover:text-gov-blue-600 dark:hover:text-gov-blue-400 transition-colors">
+              Terms of Service
+            </Link>
+            <span className="text-slate-300 dark:text-slate-700">&bull;</span>
             <span className="text-gov-blue-600 dark:text-gov-blue-400 font-black">System Version 2.0.4</span>
           </div>
         </div>

@@ -105,6 +105,9 @@ func SetupRouter() *gin.Engine {
 		// Public Kiosk Request (Rate limited for public lobby kiosks)
 		api.POST("/public/certificates/request", middleware.KioskPublicRateLimiter(), certHandler.PublicRequest)
 
+		// Public Server-Side AI ID Format Verification for Resident Registration (Rate limited)
+		api.POST("/ai/verify-id", middleware.KioskPublicRateLimiter(), aiHandler.VerifyID)
+
 		// WebSockets for live updates
 		api.GET("/ws", notifHandler.WebSocketEndpoint)
 	}

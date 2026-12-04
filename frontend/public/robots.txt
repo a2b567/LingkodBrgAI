@@ -1,0 +1,23 @@
+User-agent: *
+Allow: /
+Allow: /login
+Allow: /register
+Allow: /privacy-policy
+Allow: /terms
+
+Disallow: /api/
+Disallow: /dashboard
+Disallow: /residents
+Disallow: /households
+Disallow: /certificates
+Disallow: /appointments
+Disallow: /blotter
+Disallow: /businesses
+Disallow: /health-records
+Disallow: /clinic-queue
+Disallow: /queue-schedule
+Disallow: /settings
+Disallow: /staff-accounts
+Disallow: /dev-console
+
+Sitemap: https://lingkodbrgy.vercel.app/sitemap.xml

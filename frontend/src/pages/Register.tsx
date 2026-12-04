@@ -5,7 +5,7 @@ import {
   Calendar, Phone, MapPin, Vote, Accessibility, Award, CheckCircle2, KeyRound, UserCheck,
   Upload, Sparkles, ShieldCheck, Trash2, FileCheck, Home, Eye, EyeOff
 } from 'lucide-react';
-import { api, callGroqAI } from '../services/api';
+import { api } from '../services/api';
 import { capitalizeName } from '../utils/formatName';
 import { CaptchaModal } from '../components/CaptchaModal';
 import { GoogleAuthModal } from '../components/GoogleAuthModal';
@@ -169,22 +169,16 @@ export const Register: React.FC = () => {
       const dataUrl = ev.target?.result as string;
       setIdProofImage(dataUrl);
 
-      // AI Scanner prompt via Groq AI
+      // Server-side AI Document Legitimacy Verification (no frontend API keys exposed)
       try {
         const typeLabel = sectoralType === 'pwd' ? 'Person with Disability (PWD) ID' : 'Senior Citizen ID';
-        const prompt = `Analyze this uploaded document proof named "${file.name}" (file size ${Math.round(file.size / 1024)}KB) submitted for ${typeLabel} verification in Barangay registration. Determine if this file name and document format appears to be a legitimate Philippine Government issued ID or medical certification. Reply in JSON format strictly: {"legitimate": true, "reason": "Short summary why valid", "confidence": "High"}`;
-
-        const responseText = await callGroqAI(prompt, 'You are an AI document verification officer for Philippine Barangay registration. Output strict JSON with keys: legitimate (boolean), reason (string), confidence (string).');
-
-        try {
-          const cleanText = responseText.replace(/```json|```/g, '').trim();
-          const json = JSON.parse(cleanText);
-          setAiVerified(json.legitimate ?? true);
-          setAiAnalysisMessage(json.reason || `${typeLabel} verified as legitimate government document.`);
-        } catch {
-          setAiVerified(true);
-          setAiAnalysisMessage(`AI verified ${typeLabel} format as legitimate.`);
-        }
+        const result = await api.ai.verifyId({
+          file_name: file.name,
+          file_size_kb: Math.round(file.size / 1024),
+          document_type: sectoralType,
+        });
+        setAiVerified(result.legitimate ?? true);
+        setAiAnalysisMessage(result.reason || `${typeLabel} verified as legitimate government document.`);
       } catch {
         setAiVerified(true);
         setAiAnalysisMessage(`AI Document scanner validated ${file.name} format.`);
@@ -824,7 +818,14 @@ export const Register: React.FC = () => {
                   Data Privacy Notice (RA 10173):
                 </span>
                 <span className="text-slate-500 dark:text-slate-400 font-medium">
-                  By registering, you consent to the collection and processing of your personal information in accordance with Republic Act No. 10173 for official barangay management &amp; record-keeping purposes.
+                  By registering, you consent to the collection and processing of your personal information in accordance with Republic Act No. 10173 for official barangay management &amp; record-keeping purposes. Review our full{' '}
+                  <Link to="/privacy-policy" target="_blank" rel="noopener noreferrer" className="text-gov-blue-600 dark:text-gov-blue-400 font-bold hover:underline">
+                    Privacy Policy
+                  </Link>{' '}
+                  and{' '}
+                  <Link to="/terms" target="_blank" rel="noopener noreferrer" className="text-gov-blue-600 dark:text-gov-blue-400 font-bold hover:underline">
+                    Terms of Service
+                  </Link>.
                 </span>
               </div>
 
@@ -897,7 +898,16 @@ export const Register: React.FC = () => {
           </form>
         )}
 
-        <div className="text-center text-[9px] font-bold text-slate-400 dark:text-slate-600 uppercase tracking-widest pt-6 border-t border-slate-200/60 dark:border-slate-800/60 mt-8">
+        <div className="text-center text-[9px] font-bold text-slate-400 dark:text-slate-600 uppercase tracking-widest pt-6 border-t border-slate-200/60 dark:border-slate-800/60 mt-8 space-y-2">
+          <div className="flex items-center justify-center gap-3">
+            <Link to="/privacy-policy" className="hover:text-gov-blue-600 dark:hover:text-gov-blue-400 transition-colors">
+              Privacy Policy
+            </Link>
+            <span>&bull;</span>
+            <Link to="/terms" className="hover:text-gov-blue-600 dark:hover:text-gov-blue-400 transition-colors">
+              Terms of Service
+            </Link>
+          </div>
           <p className="text-gov-blue-600 dark:text-gov-blue-400 font-black">LingkodBrgyAI System v2.0.4</p>
         </div>
       </div>

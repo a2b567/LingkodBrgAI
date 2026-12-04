@@ -10,16 +10,6 @@ export default defineConfig({
   optimizeDeps: {
     include: ['react', 'react-dom', 'react-router-dom', 'lucide-react', 'zustand', 'axios'],
   },
-  server: {
-    proxy: {
-      '/groq-api': {
-        target: 'https://api.groq.com',
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/groq-api/, ''),
-        secure: true,
-      },
-    },
-  },
   build: {
     rollupOptions: {
       output: {

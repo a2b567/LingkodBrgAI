@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from './store/authStore';
 import { DashboardLayout } from './layouts/DashboardLayout';
 import { PWAInstallBanner } from './components/PWAInstallBanner';
+import { CookieBanner } from './components/CookieBanner';
 
 // Core entry routes (synchronously imported for instant reliability)
 import { Login } from './pages/Login';
@@ -47,6 +48,9 @@ const HealthRecords = lazyRetry(() => import('./pages/HealthRecords').then(m => 
 const ClinicQueueView = lazyRetry(() => import('./pages/ClinicQueueView').then(m => ({ default: m.ClinicQueueView })));
 const StaffAccounts = lazyRetry(() => import('./pages/StaffAccounts').then(m => ({ default: m.StaffAccounts })));
 const DevConsole = lazyRetry(() => import('./pages/DevConsole').then(m => ({ default: m.DevConsole })));
+const PrivacyPolicy = lazyRetry(() => import('./pages/PrivacyPolicy').then(m => ({ default: m.PrivacyPolicy })));
+const TermsOfService = lazyRetry(() => import('./pages/TermsOfService').then(m => ({ default: m.TermsOfService })));
+const NotFound = lazyRetry(() => import('./pages/NotFound').then(m => ({ default: m.NotFound })));
 
 // Ultra lightweight route fallback loader
 const RouteFallback: React.FC = () => (
@@ -136,6 +140,10 @@ export const App: React.FC = () => {
             </PublicAuthRoute>
           } 
         />
+
+        {/* Public Legal & Privacy Pages */}
+        <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+        <Route path="/terms" element={<TermsOfService />} />
 
         {/* Public Landing Page */}
         <Route path="/" element={<Landing />} />
@@ -268,10 +276,13 @@ export const App: React.FC = () => {
           } 
         />
 
-        {/* Fallback Redirect */}
-        <Route path="*" element={<Navigate to="/" replace />} />
+        {/* Custom 404 Page */}
+        <Route path="*" element={<NotFound />} />
       </Routes>
       </Suspense>
+
+      {/* Global Privacy / Essential Cookies Notice */}
+      <CookieBanner />
 
       {/* Global Progressive Web App Install Banner */}
       <PWAInstallBanner />

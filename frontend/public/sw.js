@@ -1,5 +1,5 @@
 // LingkodBrgyAi Progressive Web App Service Worker
-const CACHE_NAME = 'lingkodbrgyai-v5';
+const CACHE_NAME = 'lingkodbrgyai-v6';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -41,6 +41,8 @@ self.addEventListener('fetch', (event) => {
     event.request.method !== 'GET' ||
     url.origin !== self.location.origin ||
     url.pathname.startsWith('/api/') ||
+    url.pathname === '/robots.txt' ||
+    url.pathname === '/sitemap.xml' ||
     url.protocol === 'ws:' ||
     url.protocol === 'wss:'
   ) {

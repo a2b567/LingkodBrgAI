@@ -13,6 +13,18 @@ import { maskEmail, maskAddress } from '../utils/privacy';
 import { capitalizeName } from '../utils/formatName';
 import { FamilyTreeView } from '../components/FamilyTreeView';
 
+// Production-resilient media URL helper (avoids broken hardcoded localhost:8080 URLs in production)
+const resolveMediaUrl = (path?: string) => {
+  if (!path) return '';
+  if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:') || path.startsWith('blob:')) {
+    return path;
+  }
+  const baseUrl = import.meta.env.VITE_API_URL
+    ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '')
+    : (import.meta.env.PROD ? '' : 'http://localhost:8080');
+  return `${baseUrl}${path.startsWith('/') ? path : `/${path}`}`;
+};
+
 export const Residents: React.FC = () => {
   const { isPrivacyMode, isItemRevealed, toggleRevealItem } = usePrivacyStore();
   const [residents, setResidents] = useState<Resident[]>([]);
@@ -776,7 +788,7 @@ export const Residents: React.FC = () => {
                         <div className="flex items-center gap-3">
                           <div className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex items-center justify-center flex-shrink-0">
                             {r.profile_photo ? (
-                              <img src={`http://localhost:8080${r.profile_photo}`} alt="" className="w-full h-full object-cover" />
+                              <img src={resolveMediaUrl(r.profile_photo)} alt={`${capitalizeName(r.first_name)} ${capitalizeName(r.last_name)} profile photo`} className="w-full h-full object-cover" />
                             ) : (
                               <span className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase">{(r.first_name?.[0] || 'R').toUpperCase()}{(r.last_name?.[0] || 'D').toUpperCase()}</span>
                             )}
@@ -962,7 +974,7 @@ export const Residents: React.FC = () => {
                 <div className="flex items-center gap-4 pt-1">
                   <div className="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-slate-800 overflow-hidden flex items-center justify-center flex-shrink-0 border border-slate-200 dark:border-slate-700 shadow-inner">
                     {photoUrl ? (
-                      <img src={`http://localhost:8080${photoUrl}`} alt="" className="w-full h-full object-cover" />
+                      <img src={resolveMediaUrl(photoUrl)} alt="Resident profile photo preview" className="w-full h-full object-cover" />
                     ) : (
                       <Users size={24} className="text-slate-400 dark:text-slate-500" />
                     )}
@@ -1805,7 +1817,7 @@ export const Residents: React.FC = () => {
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-11 h-11 rounded-2xl bg-gov-blue-50 dark:bg-gov-blue-950/60 border border-gov-blue-200 dark:border-gov-blue-800 flex items-center justify-center text-gov-blue-600 dark:text-gov-blue-400 font-black text-sm shrink-0 overflow-hidden">
                   {profileModalResident.profile_photo ? (
-                    <img src={`http://localhost:8080${profileModalResident.profile_photo}`} alt="" className="w-full h-full object-cover" />
+                    <img src={resolveMediaUrl(profileModalResident.profile_photo)} alt={`${profileModalResident.first_name} ${profileModalResident.last_name} profile photo`} className="w-full h-full object-cover" />
                   ) : (
                     <span>{(profileModalResident.first_name?.[0] || 'R')}{(profileModalResident.last_name?.[0] || 'D')}</span>
                   )}

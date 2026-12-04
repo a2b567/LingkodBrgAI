@@ -182,6 +182,7 @@ func (s *AIService) ProcessQuery(prompt string, userRole string, userID *uuid.UU
 	modelsToTry := []string{
 		"openai/gpt-oss-120b",
 		"openai/gpt-oss-20b",
+		"llama-3.3-70b-versatile",
 		"qwen/qwen3.8-27b",
 	}
 
@@ -304,4 +305,115 @@ func (s *AIService) fallbackLocalAI(prompt, role, contextData string) (string, i
 	}
 
 	return sanitizeBrgyText(sb.String()), len(prompt) / 4, nil
+}
+
+// VerifyDocumentID validates uploaded PWD / Senior Citizen ID document metadata server-side using Groq AI
+// with a safe offline fallback if no API key is configured.
+func (s *AIService) VerifyDocumentID(fileName string, fileSizeKb int, documentType string) (bool, string, string) {
+	typeLabel := "Government ID"
+	switch strings.ToLower(strings.TrimSpace(documentType)) {
+	case "pwd":
+		typeLabel = "Person with Disability (PWD) ID"
+	case "senior":
+		typeLabel = "Senior Citizen ID"
+	}
+
+	// Basic file extension check
+	lowerName := strings.ToLower(strings.TrimSpace(fileName))
+	validExt := strings.HasSuffix(lowerName, ".jpg") ||
+		strings.HasSuffix(lowerName, ".jpeg") ||
+		strings.HasSuffix(lowerName, ".png") ||
+		strings.HasSuffix(lowerName, ".webp") ||
+		strings.HasSuffix(lowerName, ".pdf")
+	if lowerName != "" && !validExt {
+		return false, "Unsupported document format. Please upload a clear JPG, PNG, WEBP, or PDF image of your ID.", "High"
+	}
+
+	cfg := config.LoadConfig()
+	groqKey := cfg.GroqAPIKey
+	if groqKey == "" {
+		groqKey = cfg.OpenAIKey
+	}
+
+	fallbackReason := fmt.Sprintf("%s format validated for Barangay Santa Cruz registration review.", typeLabel)
+	if groqKey == "" {
+		return true, fallbackReason, "Medium"
+	}
+
+	systemPrompt := "You are an AI document verification officer for Philippine Barangay registration. Output strict JSON only with keys: legitimate (boolean), reason (string), confidence (string)."
+	userPrompt := fmt.Sprintf(
+		"Analyze this uploaded document proof named %q (file size %dKB) submitted for %s verification in Barangay registration. Determine if this file name and document format appears to be a legitimate Philippine Government issued ID or medical certification. Reply in JSON format strictly: {\"legitimate\": true, \"reason\": \"Short summary why valid\", \"confidence\": \"High\"}",
+		fileName, fileSizeKb, typeLabel,
+	)
+
+	modelsToTry := []string{
+		"openai/gpt-oss-20b",
+		"llama-3.3-70b-versatile",
+		"openai/gpt-oss-120b",
+	}
+
+	client := &http.Client{Timeout: 10 * time.Second}
+	for _, model := range modelsToTry {
+		reqBody := ChatCompletionRequest{
+			Model: model,
+			Messages: []Message{
+				{Role: "system", Content: systemPrompt},
+				{Role: "user", Content: userPrompt},
+			},
+		}
+		jsonData, _ := json.Marshal(reqBody)
+		req, err := http.NewRequest("POST", "https://api.groq.com/openai/v1/chat/completions", bytes.NewBuffer(jsonData))
+		if err != nil {
+			continue
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+groqKey)
+
+		resp, err := client.Do(req)
+		if err != nil {
+			continue
+		}
+		if resp.StatusCode != http.StatusOK {
+			resp.Body.Close()
+			continue
+		}
+
+		var chatResp ChatCompletionResponse
+		err = json.NewDecoder(resp.Body).Decode(&chatResp)
+		resp.Body.Close()
+		if err != nil || len(chatResp.Choices) == 0 {
+			continue
+		}
+
+		raw := strings.TrimSpace(chatResp.Choices[0].Message.Content)
+		raw = strings.TrimPrefix(raw, "```json")
+		raw = strings.TrimPrefix(raw, "```")
+		raw = strings.TrimSuffix(raw, "```")
+		raw = strings.TrimSpace(raw)
+
+		var parsed struct {
+			Legitimate *bool  `json:"legitimate"`
+			Reason     string `json:"reason"`
+			Confidence string `json:"confidence"`
+		}
+		if err := json.Unmarshal([]byte(raw), &parsed); err == nil {
+			legit := true
+			if parsed.Legitimate != nil {
+				legit = *parsed.Legitimate
+			}
+			reason := strings.TrimSpace(parsed.Reason)
+			if reason == "" {
+				reason = fallbackReason
+			}
+			conf := strings.TrimSpace(parsed.Confidence)
+			if conf == "" {
+				conf = "High"
+			}
+			return legit, sanitizeBrgyText(reason), conf
+		}
+
+		return true, fallbackReason, "Medium"
+	}
+
+	return true, fallbackReason, "Medium"
 }

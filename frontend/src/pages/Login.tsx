@@ -597,7 +597,16 @@ export const Login: React.FC = () => {
           </form>
         )}
 
-        <div className="text-center text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest pt-4 border-t border-slate-200/50 dark:border-slate-800/50 mt-6">
+        <div className="text-center text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest pt-4 border-t border-slate-200/50 dark:border-slate-800/50 mt-6 space-y-1.5">
+          <div className="flex items-center justify-center gap-3">
+            <Link to="/privacy-policy" className="hover:text-gov-blue-600 dark:hover:text-gov-blue-400 transition-colors">
+              Privacy Policy
+            </Link>
+            <span>&bull;</span>
+            <Link to="/terms" className="hover:text-gov-blue-600 dark:hover:text-gov-blue-400 transition-colors">
+              Terms of Service
+            </Link>
+          </div>
           <p className="text-gov-blue-600 dark:text-gov-blue-400 font-black">LingkodBrgyAI System v2.0.4</p>
         </div>
       </div>

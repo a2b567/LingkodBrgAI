@@ -90,3 +90,25 @@ func (h *AIHandler) SummarizeCase(c *gin.Context) {
 		"summary": response,
 	})
 }
+
+type AIVerifyIDRequest struct {
+	FileName     string `json:"file_name" binding:"required"`
+	FileSizeKB   int    `json:"file_size_kb"`
+	DocumentType string `json:"document_type"`
+}
+
+// VerifyID performs server-side AI validation for PWD / Senior Citizen ID uploads during registration.
+func (h *AIHandler) VerifyID(c *gin.Context) {
+	var req AIVerifyIDRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid verification payload"})
+		return
+	}
+
+	legitimate, reason, confidence := h.aiService.VerifyDocumentID(req.FileName, req.FileSizeKB, req.DocumentType)
+	c.JSON(http.StatusOK, gin.H{
+		"legitimate": legitimate,
+		"reason":     reason,
+		"confidence": confidence,
+	})
+}
