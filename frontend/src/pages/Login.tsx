@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { LogIn, KeyRound, User as UserIcon, Loader2, Mail, ShieldAlert, Eye, EyeOff } from 'lucide-react';
+import { LogIn, KeyRound, User as UserIcon, Loader2, Mail, Eye, EyeOff } from 'lucide-react';
 import { api } from '../services/api';
 import { useAuthStore } from '../store/authStore';
 import { CaptchaModal } from '../components/CaptchaModal';
@@ -236,14 +236,16 @@ export const Login: React.FC = () => {
         
         {/* Government Crest Logo Header */}
         <div className="text-center space-y-2 mb-8">
-          <div className="w-18 h-18 bg-gradient-to-tr from-gov-blue-800 to-indigo-900 rounded-2xl mx-auto shadow-lg shadow-gov-blue-500/25 flex items-center justify-center border border-gov-blue-700/50">
-            <ShieldAlert size={36} className="text-gov-gold-400" />
-          </div>
+          <img
+            src="/santacruz-seal.png"
+            alt="Sagisag ng Barangay Santa Cruz, Bay, Laguna"
+            className="w-20 h-20 rounded-full mx-auto object-contain drop-shadow-lg"
+          />
           <h2 className="text-2xl font-extrabold tracking-tight text-gov-blue-900 dark:text-gov-blue-300">
             LingkodBrgyAi
           </h2>
           <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">
-            Barangay Management Information System
+            Barangay Santa Cruz, Bay, Laguna • BMIS
           </p>
         </div>
 

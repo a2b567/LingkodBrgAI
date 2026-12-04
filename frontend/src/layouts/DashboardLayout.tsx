@@ -246,9 +246,11 @@ export const DashboardLayout: React.FC<LayoutProps> = ({ children }) => {
         {/* Brand Header */}
         <div className="h-16 flex items-center justify-between px-5 border-b border-slate-200/80 dark:border-slate-800 flex-shrink-0">
           <div className="flex items-center gap-3 overflow-hidden">
-            <div className="w-8 h-8 rounded-xl bg-gov-blue-600 text-white font-bold flex items-center justify-center shrink-0 shadow-subtle text-sm">
-              LB
-            </div>
+            <img
+              src="/santacruz-seal.png"
+              alt="Barangay Santa Cruz Official Seal"
+              className="w-9 h-9 rounded-full object-contain shrink-0 drop-shadow-sm"
+            />
             {sidebarOpen && (
               <div className="flex flex-col justify-center truncate">
                 <div className="flex items-center gap-1.5">

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Volume2, VolumeX, Sparkles, Clock, CheckCircle2, Zap, ShieldAlert, Lock } from 'lucide-react';
+import { Volume2, VolumeX, Sparkles, Clock, CheckCircle2, Zap, Lock } from 'lucide-react';
 import { KioskAdminLockModal } from '../components/KioskAdminLockModal';
 
 interface QueueSlot {
@@ -83,9 +83,11 @@ export const QueueMonitor: React.FC = () => {
       {/* Top Header Banner */}
       <header className="flex items-center justify-between pb-6 border-b border-slate-800 relative z-10">
         <div className="flex items-center gap-4">
-          <div className="w-14 h-14 bg-gradient-to-tr from-gov-blue-700 to-indigo-800 rounded-2xl shadow-lg border border-slate-700 flex items-center justify-center">
-            <ShieldAlert size={28} className="text-gov-gold-400" />
-          </div>
+          <img
+            src="/santacruz-seal.png"
+            alt="Sagisag ng Barangay Santa Cruz"
+            className="w-14 h-14 rounded-full object-contain drop-shadow-lg"
+          />
           <div>
             <h1 className="text-2xl sm:text-3xl font-black text-white uppercase tracking-wider font-display">QUEUE MONITOR</h1>
             <p className="text-xs font-bold text-gov-blue-400 uppercase tracking-widest flex items-center gap-2">

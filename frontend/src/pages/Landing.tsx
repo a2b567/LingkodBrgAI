@@ -344,9 +344,11 @@ export const Landing: React.FC = () => {
 
           {/* Logo Letterhead */}
           <div className="flex items-center gap-2.5 sm:gap-3.5 select-none cursor-pointer shrink-0" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-            <div className="w-10 h-10 bg-gradient-to-tr from-gov-blue-700 to-indigo-800 rounded-2xl shadow-md shadow-gov-blue-600/20 flex items-center justify-center text-white flex-shrink-0">
-              <ShieldCheck size={22} className="text-gov-gold-400" />
-            </div>
+            <img
+              src="/santacruz-seal.png"
+              alt="Barangay Santa Cruz Official Seal"
+              className="w-11 h-11 rounded-full object-contain flex-shrink-0 drop-shadow-md"
+            />
             <div className="flex flex-col justify-center">
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <span className="font-extrabold text-sm sm:text-base leading-tight tracking-tight text-gov-blue-900 dark:text-gov-blue-300">
@@ -1045,9 +1047,11 @@ export const Landing: React.FC = () => {
           {/* Col 1: LGU Seal Details */}
           <div className="space-y-4 col-span-1 md:col-span-2">
             <div className="flex items-center gap-3 select-none">
-              <div className="w-9 h-9 bg-gradient-to-tr from-gov-blue-600 to-gov-blue-800 text-white rounded-xl flex items-center justify-center font-bold text-lg shadow-md shadow-gov-blue-500/20">
-                B
-              </div>
+              <img
+                src="/santacruz-seal.png"
+                alt="Barangay Santa Cruz Official Seal"
+                className="w-10 h-10 rounded-full object-contain shrink-0 drop-shadow-sm"
+              />
               <div>
                 <h4 className="font-extrabold text-sm text-gov-blue-900 dark:text-gov-blue-300">LingkodBrgyAi</h4>
                 <p className="text-[8px] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider">Local Government Unit Portal</p>

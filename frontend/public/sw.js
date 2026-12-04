@@ -1,10 +1,11 @@
 // LingkodBrgyAi Progressive Web App Service Worker
-const CACHE_NAME = 'lingkodbrgyai-v4';
+const CACHE_NAME = 'lingkodbrgyai-v5';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
-  '/favicon.svg?v=santacruz2026'
+  '/favicon.png?v=seal2026',
+  '/santacruz-seal.png?v=seal2026'
 ];
 
 // Install Event - Cache Core App Shell

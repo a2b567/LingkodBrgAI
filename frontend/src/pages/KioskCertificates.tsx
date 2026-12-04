@@ -617,10 +617,12 @@ export const KioskCertificates: React.FC = () => {
       <header className="px-6 sm:px-10 py-5 flex items-center justify-between border-b border-slate-800/80 relative z-20 bg-slate-950/80 backdrop-blur-xl shadow-2xl">
         <div className="flex items-center gap-4">
           <div className="relative">
-            <div className="w-12 h-12 bg-gradient-to-tr from-gov-blue-700 to-indigo-800 rounded-2xl shadow-xl border border-slate-700/80 flex items-center justify-center">
-              <ShieldCheck size={24} className="text-gov-gold-400" />
-            </div>
-            <span className="absolute -bottom-1 -right-1 w-3.5 h-3.5 bg-emerald-500 rounded-full border-2 border-slate-950 shadow-[0_0_10px_rgba(16,185,129,0.8)] animate-pulse" />
+            <img
+              src="/santacruz-seal.png"
+              alt="Sagisag ng Barangay Santa Cruz"
+              className="w-13 h-13 rounded-full object-contain drop-shadow-xl"
+            />
+            <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-emerald-500 rounded-full border-2 border-slate-950 shadow-[0_0_10px_rgba(16,185,129,0.8)] animate-pulse" />
           </div>
           <div>
             <div className="flex items-center gap-2">

@@ -169,7 +169,7 @@ export const Certificates: React.FC = () => {
     hideDefaultBorder: boolean;
   } | null>(null);
 
-  const [leftLogoUrl, setLeftLogoUrl] = useState<string | null>(null);
+  const [leftLogoUrl, setLeftLogoUrl] = useState<string | null>('/santacruz-seal.png');
   const [rightLogoUrl, setRightLogoUrl] = useState<string | null>(null);
   const [activeImportTab, setActiveImportTab] = useState<'document' | 'data' | 'logos'>('document');
   const [showImportSection, setShowImportSection] = useState(false);
